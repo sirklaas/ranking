@@ -1,3 +1,34 @@
-# Final Cut Pro project folders are local editing sources, never web assets.
+# Final Cut Pro project folders & editing sources (never web assets)
+*.fcpbundle
+*.fcpevent
+*.fcpproject
+*.flexolibrary
+*.fcarch
+*.fcarchive
+*.fcbundle
+*.afdesign
 public/pics/trailersRanking.fcpbundle
 public/pics/pics/trailersRanking.fcpbundle
+
+# Heavy development folders & local video generators
+legacy_endgame/
+Merry/
+Halloween/
+outputs/
+docs/
+
+# Obsolete / heavy raw video trailers (parked locally until consolidated/on QDE)
+public/pics/HaloweenTrailer/
+public/pics/HalloweenTrailer/
+public/Halloween/
+public/trailers/
+public/pics/*.mp4
+public/pics/*.m4v
+public/pics/End/*.m4v
+public/pics/End/*.m4a
+public/endgame/*.m4v
+public/endgame/*.m4a
+
+# Heavy PDFs and uncompressed graphics
+public/pics/*.pdf
+public/players-images-table.png
