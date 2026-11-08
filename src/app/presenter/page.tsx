@@ -33,6 +33,20 @@ export default function PresenterPage() {
   const [isResetting, setIsResetting] = useState(false);
   const [resetStatus, setResetStatus] = useState<string | null>(null);
   const localWriteTs = useRef<number>(0); // timestamp of last local module state write
+  const [windowFocused, setWindowFocused] = useState(true);
+
+  // Monitor window focus so presenter sees immediately if clicker input is lost
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const handleFocus = () => setWindowFocused(true);
+    const handleBlur = () => setWindowFocused(false);
+    window.addEventListener('focus', handleFocus);
+    window.addEventListener('blur', handleBlur);
+    return () => {
+      window.removeEventListener('focus', handleFocus);
+      window.removeEventListener('blur', handleBlur);
+    };
+  }, []);
 
   // Show name and player management state
   const [sessionShowName, setSessionShowName] = useState('');
@@ -1072,7 +1086,15 @@ export default function PresenterPage() {
     };
 
     return (
-      <div className="h-screen w-screen bg-gray-100 flex flex-col overflow-hidden" style={{ fontFamily: 'Barlow Semi Condensed, sans-serif' }}>
+      <div className={`h-screen w-screen bg-gray-100 flex flex-col overflow-hidden ${!windowFocused ? 'ring-8 ring-inset ring-red-600' : ''}`} style={{ fontFamily: 'Barlow Semi Condensed, sans-serif' }}>
+        {!windowFocused && (
+          <div
+            onClick={() => window.focus()}
+            className="fixed top-0 left-0 right-0 z-[9999] bg-red-600 text-white font-black text-center py-2 px-4 shadow-2xl cursor-pointer animate-pulse uppercase tracking-wider flex items-center justify-center gap-2 select-none"
+          >
+            <span>⚠️</span> VENSTER HEEFT GEEN FOCUS — KLIK HIER ZODAT DE FLIC KNOP (→) WERKT! <span>⚠️</span>
+          </div>
+        )}
         <style dangerouslySetInnerHTML={{ __html: `
           video::-webkit-media-controls { display: none !important; }
           video::-webkit-media-controls-panel { display: none !important; }

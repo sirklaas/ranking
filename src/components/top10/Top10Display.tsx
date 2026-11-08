@@ -167,7 +167,7 @@ function WordCloud({ results, animate }: { results: Top10Result[]; animate: bool
             return;
         }
         const script = document.createElement('script');
-        script.src = "https://d3js.org/d3.v7.min.js";
+        script.src = "/vendor/d3.v7.min.js";
         script.async = true;
         script.onload = () => setD3Loaded(true);
         document.head.appendChild(script);

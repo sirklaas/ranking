@@ -11,6 +11,7 @@ import { safeJsonStr } from '@/lib/jsonUtils';
 import { ShowTrailerTitle } from '@/show/branding';
 import { subscribeToLocalSessionSync } from '@/lib/localDisplaySync';
 import { useSingleFlightPoll } from '@/lib/useSingleFlightPoll';
+import QRCode from 'qrcode';
 
 const APP_VERSION = "v9.4.51";
 
@@ -361,9 +362,21 @@ export default function DisplayPage() {
 
   // Removed mute state syncing; videos play with sound by default
 
-  // Generate QR code URL for joining (uses current origin dynamically)
+  // Generate QR code 100% locally with offline fallback
+  const [localQrDataUrl, setLocalQrDataUrl] = useState<string>('');
   const currentOrigin = typeof window !== 'undefined' ? window.location.origin : (process.env.NEXT_PUBLIC_DOMAIN ? `https://${process.env.NEXT_PUBLIC_DOMAIN}` : 'https://ranking.pinkmilk.eu');
-  const qrCodeUrl = `https://api.qrserver.com/v1/create-qr-code/?size=320x320&data=${encodeURIComponent(`${currentOrigin}/player?code=${gameCode}`)}`;
+
+  useEffect(() => {
+    const targetUrl = `${currentOrigin}/player?code=${gameCode}`;
+    QRCode.toDataURL(targetUrl, { width: 320, margin: 1, color: { dark: '#000000', light: '#ffffff' } })
+      .then(setLocalQrDataUrl)
+      .catch((err) => {
+        console.warn('[Display] Local QR generation fallback:', err);
+        setLocalQrDataUrl(`https://api.qrserver.com/v1/create-qr-code/?size=320x320&data=${encodeURIComponent(targetUrl)}`);
+      });
+  }, [currentOrigin, gameCode]);
+
+  const qrCodeUrl = localQrDataUrl || `https://api.qrserver.com/v1/create-qr-code/?size=320x320&data=${encodeURIComponent(`${currentOrigin}/player?code=${gameCode}`)}`;
 
   // Only show media overlay if there's a file
   const allowMediaOverlay = true;
