@@ -1,6 +1,7 @@
-import { TOP3_SLIDES as HALLOWEEN_TOP3, TOP10_SLIDES as HALLOWEEN_TOP10 } from '../../Halloween/Code/slides';
-import { ENDGAME_HALLOWEEN_CARDS } from '../../Halloween/Code/finale';
-import { ENDGAME_STANDARD_CARDS, EndgameCard } from '../modules/fases/De Finale/20-01/endgameData';
+import { TOP3_SLIDES as HALLOWEEN_TOP3, TOP10_SLIDES as HALLOWEEN_TOP10 } from '../../Halloween/Code/slides.ts';
+import { ENDGAME_HALLOWEEN_CARDS } from '../../Halloween/Code/finale.ts';
+import { ENDGAME_STANDARD_CARDS } from '../modules/fases/De Finale/20-01/endgameData.ts';
+import type { EndgameCard } from '../modules/fases/De Finale/20-01/endgameData.ts';
 
 export type ShowVariantId = 'halloween' | 'standard' | 'christmas';
 
@@ -106,9 +107,21 @@ export const SHOW_VARIANTS: Record<ShowVariantId, ShowVariant> = {
   },
 };
 
-export function getShowVariant(variantId?: string | null): ShowVariant {
+export function detectVariantFromHostname(hostname?: string): ShowVariantId | null {
+  if (!hostname) return null;
+  const h = hostname.toLowerCase();
+  if (h.includes('kerst') || h.includes('christmas')) return 'christmas';
+  if (h.includes('halloween') || h.includes('creepy')) return 'halloween';
+  return null;
+}
+
+export function getShowVariant(variantId?: string | null, hostname?: string): ShowVariant {
   if (variantId === 'standard' || variantId === 'christmas' || variantId === 'halloween') {
     return SHOW_VARIANTS[variantId];
+  }
+  const detected = detectVariantFromHostname(hostname);
+  if (detected) {
+    return SHOW_VARIANTS[detected];
   }
   // Default to Halloween as the primary active show
   return SHOW_VARIANTS.halloween;

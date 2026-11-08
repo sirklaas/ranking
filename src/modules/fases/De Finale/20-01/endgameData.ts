@@ -7,7 +7,7 @@ export interface EndgameCard {
   color?: string;
 }
 
-import { SHOW_FINALE_CARDS } from '@/show/content';
+import { SHOW_FINALE_CARDS } from '../../../../show/content.ts';
 export { SHOW_FINALE_CARDS as ENDGAME_HALLOWEEN_CARDS };
 
 // 8 Standard Endgame Cards with Munten measures
