@@ -1,5 +1,7 @@
 'use client';
 
+import { SHOW_CANVAS_COLORS } from '@/show/colors';
+
 import React, { useEffect, useRef, useState, useCallback } from 'react';
 import { EndgameCard } from '@/modules/fases/De Finale/20-01/endgameData';
 
@@ -255,7 +257,7 @@ export default function CodedEndgameReveal({
         size: Math.random() * 8 + 2.5,
         maxLife: Math.random() * 0.9 + 0.4,
         life: 0,
-        color: Math.random() > 0.35 ? '#ff7518' : '#ffffff',
+        color: Math.random() > 0.35 ? SHOW_CANVAS_COLORS.accent : '#ffffff',
         isStar: Math.random() > 0.45,
       });
     }
@@ -275,7 +277,7 @@ export default function CodedEndgameReveal({
         size: Math.random() * 8 + 3,
         maxLife: Math.random() * 0.8 + 0.4,
         life: 0,
-        color: Math.random() > 0.3 ? '#ffffff' : Math.random() > 0.5 ? '#facc15' : '#ff7518',
+        color: Math.random() > 0.3 ? '#ffffff' : Math.random() > 0.5 ? SHOW_CANVAS_COLORS.highlight : SHOW_CANVAS_COLORS.accent,
         isStar: Math.random() > 0.4,
       });
     }
@@ -488,7 +490,7 @@ export default function CodedEndgameReveal({
                 shCtx.drawImage(cardImgRef.current, -shard.origCX, -shard.origCY, 600, 600);
                 shCtx.restore();
               } else {
-                shCtx.fillStyle = `rgba(255, 117, 24, ${alpha * 0.85})`;
+                shCtx.fillStyle = `rgba(${SHOW_CANVAS_COLORS.accentRgb}, ${alpha * 0.85})`;
                 shCtx.fill();
               }
 
@@ -630,7 +632,7 @@ export default function CodedEndgameReveal({
             e.stopPropagation();
             unlockAndPlayAudio();
           }}
-          className="fixed top-6 right-6 z-[99999] bg-gradient-to-r from-orange-600 to-amber-600 hover:from-orange-500 hover:to-amber-500 text-white font-bold px-6 py-3 rounded-2xl shadow-[0_0_25px_rgba(249,115,22,0.8)] cursor-pointer flex items-center gap-3 animate-pulse border-2 border-orange-300 text-lg select-none"
+          className="fixed top-6 right-6 z-[99999] bg-gradient-to-r from-orange-600 to-amber-600 hover:from-orange-500 hover:to-amber-500 text-white font-bold px-6 py-3 rounded-2xl shadow-[0_0_25px_rgba(var(--show-highlight-rgb),0.8)] cursor-pointer flex items-center gap-3 animate-pulse border-2 border-orange-300 text-lg select-none"
           style={{ fontFamily: 'Barlow Semi Condensed, sans-serif' }}
         >
           <span className="text-2xl">🔊</span>

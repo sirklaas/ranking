@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Barlow_Semi_Condensed } from "next/font/google";
 import "./globals.css";
+import "../../Halloween/Code/branding/fonts.css";
 
 const barlow = Barlow_Semi_Condensed({
   subsets: ["latin"],

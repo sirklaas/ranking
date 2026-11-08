@@ -2,13 +2,15 @@
 
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import DisplayVideo from '@/components/common/DisplayVideo';
-import Image from 'next/image';
+import { ShowIntroduction } from '@/show/branding';
 import { rankingService, teamService, motherfileService, faseService } from '@/lib/pocketbase';
 import { RankingSession } from '@/types';
 import '@/modules/fases/auto-register';
 import { FASES, findFaseModule } from '@/modules/fases';
 import { safeJsonStr } from '@/lib/jsonUtils';
-import SpookyTrailerTitle from '@/components/common/SpookyTrailerTitle';
+import { ShowTrailerTitle } from '@/show/branding';
+import { subscribeToLocalSessionSync } from '@/lib/localDisplaySync';
+import { useSingleFlightPoll } from '@/lib/useSingleFlightPoll';
 
 const APP_VERSION = "v9.4.51";
 
@@ -22,32 +24,27 @@ function ZittenDisplayCounters({ sessionId, faseKey }: { sessionId?: string; fas
   useEffect(() => {
     // Instantly reset tallies to zero on each new slide
     setTallies({ red: 0, blue: 0 });
-    let active = true;
-    const fetchTallies = async () => {
-      try {
-        const p = new URLSearchParams();
-        if (sessionId) {
-          p.set('sessionId', sessionId);
-          p.set('session_id', sessionId);
-        }
-        if (faseKey) p.set('fase', faseKey);
-        const res = await fetch(`/api/zitten-vote?${p.toString()}`);
-        if (active && res.ok) {
-          const data = await res.json();
-          if (data.success) {
-            setTallies({ red: data.red || 0, blue: data.blue || 0 });
-          }
-        }
-      } catch {}
-    };
-
-    fetchTallies();
-    const timer = setInterval(fetchTallies, 1000);
-    return () => {
-      active = false;
-      clearInterval(timer);
-    };
   }, [sessionId, faseKey]);
+
+  const pollTallies = useCallback(async (signal: AbortSignal) => {
+    try {
+      const p = new URLSearchParams();
+      if (sessionId) {
+        p.set('sessionId', sessionId);
+        p.set('session_id', sessionId);
+      }
+      if (faseKey) p.set('fase', faseKey);
+      const res = await fetch(`/api/zitten-vote?${p.toString()}`, { signal });
+      if (res.ok) {
+        const data = await res.json();
+        if (data.success) {
+          setTallies({ red: data.red || 0, blue: data.blue || 0 });
+        }
+      }
+    } catch {}
+  }, [sessionId, faseKey]);
+
+  useSingleFlightPoll(pollTallies, 1000, { enabled: !!sessionId && !!faseKey, timeoutMs: 5000 });
 
   return (
     <>
@@ -258,60 +255,75 @@ export default function DisplayPage() {
     };
   }, [loadSessionData, forceUnlockAudio]);
 
-  // Poll session state via cached server proxy (never hits PB directly from browser)
+  const lastLocalSyncTs = useRef<number>(0);
+
+  // Subscribe to instant local presenter sync (0 ms latency over BroadcastChannel / localStorage)
   useEffect(() => {
-    let active = true;
+    const unsubscribe = subscribeToLocalSessionSync((payload) => {
+      lastLocalSyncTs.current = Date.now();
+      setCurrentSession((prev) => {
+        if (!prev) return null;
+        if (prev.id && payload.sessionId && prev.id !== payload.sessionId) return prev;
+        return { ...prev, ...payload.patch };
+      });
+    });
+    return () => unsubscribe();
+  }, []);
 
-    const poll = async () => {
-      if (!active) return;
-      try {
-        // Use URL param if provided, otherwise locked session, otherwise latest
-        const urlParams = new URLSearchParams(window.location.search);
-        const targetId = urlParams.get('session') || lockedSessionId.current || 'latest';
+  // Poll session state via single-flight cached server proxy (never stacks requests)
+  const pollSession = useCallback(async (signal: AbortSignal) => {
+    try {
+      const urlParams = new URLSearchParams(window.location.search);
+      const targetId = urlParams.get('session') || lockedSessionId.current || 'latest';
 
-        const res = await fetch(`/api/session-state?id=${targetId}`);
-        if (!active || !res.ok) return;
-        const { session: fresh } = await res.json();
-        if (!active || !fresh) return;
+      const res = await fetch(`/api/session-state?id=${targetId}`, { signal });
+      if (!res.ok) return;
+      const { session: fresh } = await res.json();
+      if (!fresh) return;
 
-        // (if targetId === 'latest'), so there's no need to lock it and ignore presenter updates
-        // to a new session ID if they switch.
+      const timeSinceLocalSync = Date.now() - lastLocalSyncTs.current;
+      if (timeSinceLocalSync < 4000) {
+        // Protect local authoritative phase from delayed server response
+        delete (fresh as any).current_fase;
+        delete (fresh as any).top3_state;
+        delete (fresh as any).top10_state;
+        delete (fresh as any).krakende_state;
+        delete (fresh as any).endgame_state;
+      }
 
-        const freshFase = fresh.current_fase || '?';
-        setPollDebug(prev => ({ ...prev, count: prev.count + 1, lastPbFase: freshFase, error: '' }));
+      const freshFase = fresh.current_fase || '?';
+      setPollDebug(prev => ({ ...prev, count: prev.count + 1, lastPbFase: freshFase, error: '' }));
 
-        setCurrentSession((prev) => {
-          if (!prev) return fresh;
-          if (fresh.id !== prev.id) {
-            console.log(`[Display] Switched to new active game session: ${fresh.id}`);
-            return fresh;
-          }
-          if (fresh.current_fase === '01/01' && prev.current_fase !== '01/01') {
-            fresh.joined_players = [];
-          }
-          if (fresh.current_fase === prev.current_fase && fresh.headings === prev.headings
-            && JSON.stringify(fresh.teamleaders) === JSON.stringify((prev as Record<string, unknown>).teamleaders)
-            && JSON.stringify((fresh as Record<string, unknown>).joined_players) === JSON.stringify((prev as Record<string, unknown>).joined_players)) {
-            let changed = false;
-            Object.values(FASES).forEach((mod) => {
-              const sf = mod.stateField;
-              if (!sf) return;
-              // Compare the stringified JSON deeply to detect internal module state changes (like Top 3 results arrays)
-              if (JSON.stringify((fresh as Record<string, unknown>)[sf]) !== JSON.stringify((prev as Record<string, unknown>)[sf])) changed = true;
-            });
-            if (!changed) return prev;
-          }
-          return { ...prev, ...fresh };
-        });
-      } catch (e) {
+      setCurrentSession((prev) => {
+        if (!prev) return fresh;
+        if (fresh.id !== prev.id) {
+          console.log(`[Display] Switched to new active game session: ${fresh.id}`);
+          return fresh;
+        }
+        if (fresh.current_fase === '01/01' && prev.current_fase !== '01/01') {
+          fresh.joined_players = [];
+        }
+        if (fresh.current_fase === prev.current_fase && fresh.headings === prev.headings
+          && JSON.stringify(fresh.teamleaders) === JSON.stringify((prev as Record<string, unknown>).teamleaders)
+          && JSON.stringify((fresh as Record<string, unknown>).joined_players) === JSON.stringify((prev as Record<string, unknown>).joined_players)) {
+          let changed = false;
+          Object.values(FASES).forEach((mod) => {
+            const sf = mod.stateField;
+            if (!sf) return;
+            if (JSON.stringify((fresh as Record<string, unknown>)[sf]) !== JSON.stringify((prev as Record<string, unknown>)[sf])) changed = true;
+          });
+          if (!changed) return prev;
+        }
+        return { ...prev, ...fresh };
+      });
+    } catch (e: any) {
+      if (e?.name !== 'AbortError') {
         setPollDebug(prev => ({ ...prev, error: String(e) }));
       }
-    };
-
-    const timer = setInterval(poll, 1500);
-    poll(); // immediate first poll
-    return () => { active = false; clearInterval(timer); };
+    }
   }, []);
+
+  useSingleFlightPoll(pollSession, 1500, { timeoutMs: 8000 });
 
   // Compute current media whenever session/current_fase or motherMeta changes
   useEffect(() => {
@@ -474,7 +486,7 @@ export default function DisplayPage() {
           )}
           {/* Heading overlay: animated spooky overlay for trailers (xx/01), top center for normal fases */}
           {currentSession?.current_fase?.endsWith('/01') ? (
-            <SpookyTrailerTitle
+            <ShowTrailerTitle
               faseKey={currentSession.current_fase}
               customHeading={faseService.parseHeadings(currentSession?.headings || '{}')[currentSession.current_fase]?.heading}
             />
@@ -514,61 +526,7 @@ export default function DisplayPage() {
 
       {currentSession?.current_fase?.startsWith('01/') && (
         <>
-          {/* Animated Halloween background */}
-          <div className="absolute inset-0 bg-gradient-to-br from-purple-950 via-zinc-950 to-orange-950 opacity-80 animate-pulse"></div>
-
-          {/* Horizontal Band with Background + Overlaid Text and Spooky Logo */}
-          <div
-            className="relative z-10 w-full h-32 bg-cover bg-center bg-no-repeat flex items-center justify-between px-6 border-b border-orange-500/30"
-            style={{
-              backgroundImage: 'url(/assets/band.webp)',
-              marginTop: '10px'
-            }}
-          >
-            {/* Spooky Logo - Left side of band */}
-            <div className="flex items-center space-x-3">
-              <span className="text-4xl animate-bounce">🎃</span>
-              <div className="flex flex-col">
-                <span
-                  className="text-orange-500 text-3xl font-normal uppercase tracking-wider leading-none"
-                  style={{
-                    fontFamily: '"BrewHouse-Aged", "BrewHouse", sans-serif',
-                    textShadow: '0 0 20px rgba(255, 117, 24, 0.9), 0 0 35px rgba(255, 69, 0, 0.8)'
-                  }}
-                >
-                  Creepy Ranking
-                </span>
-                <span className="text-[11px] font-mono tracking-[0.3em] text-orange-300 uppercase">
-                  Halloween Edition
-                </span>
-              </div>
-            </div>
-
-            {/* Centered Text Overlay */}
-            <div className="absolute inset-0 flex flex-col items-center justify-center text-center pointer-events-none">
-              <p className="text-xl md:text-2xl text-orange-300/90 mb-0 font-medium" style={{ fontFamily: 'Barlow Semi Condensed, sans-serif' }}>
-                Quizmaster Klaas presenteert
-              </p>
-              <h1 className="text-3xl md:text-5xl font-bold text-white mb-0 uppercase tracking-wide" style={{ fontFamily: '"BrewHouse-Aged", "BrewHouse", sans-serif', textShadow: '0 0 15px rgba(255,117,24,0.6)' }}>
-                {currentSession.showname} - {currentSession.city}
-              </h1>
-              <p className="text-xl md:text-2xl text-orange-200/90 font-medium" style={{ fontFamily: 'Barlow Semi Condensed, sans-serif' }}>
-                De teams van vandaag zijn:
-              </p>
-            </div>
-
-            {/* QR Code - Right side of band (smaller) */}
-            <div className="bg-white p-2 rounded-lg shadow-lg z-20">
-              <Image
-                src={qrCodeUrl}
-                alt="Join Game QR Code"
-                width={112}
-                height={112}
-                className="w-28 h-28"
-                unoptimized
-              />
-            </div>
-          </div>
+          <ShowIntroduction showname={currentSession.showname} city={currentSession.city} qrCodeUrl={qrCodeUrl} />
 
           <div className="relative z-10 w-full px-4 py-8">
 
@@ -616,7 +574,7 @@ export default function DisplayPage() {
                   >
                     {/* Team Circle with outline */}
                     <div
-                      className="bg-zinc-950 rounded-full flex items-center justify-center mb-2 shadow-[0_0_20px_rgba(255,117,24,0.35)]"
+                      className="bg-zinc-950 rounded-full flex items-center justify-center mb-2 shadow-[0_0_20px_rgba(var(--show-glow-rgb),0.35)]"
                       style={{
                         width: `min(100px, calc((100vw - 6rem) / ${currentSession.nr_teams}))`,
                         height: `min(100px, calc((100vw - 6rem) / ${currentSession.nr_teams}))`,
@@ -685,7 +643,7 @@ export default function DisplayPage() {
                               <div
                                 key={player}
                                 className={`absolute left-1 right-1 rounded-lg text-center border shadow-md overflow-hidden flex items-center justify-center ${isLeader
-                                  ? 'bg-gradient-to-r from-orange-500 via-amber-400 to-orange-500 text-black border-amber-200 z-10 shadow-[0_0_20px_rgba(255,117,24,0.7)]'
+                                  ? 'bg-gradient-to-r from-orange-500 via-amber-400 to-orange-500 text-black border-amber-200 z-10 shadow-[0_0_20px_rgba(var(--show-glow-rgb),0.7)]'
                                   : 'bg-gradient-to-r from-zinc-900 via-zinc-800 to-zinc-900 text-orange-200 border-orange-500/30'
                                 }`}
                                 style={{

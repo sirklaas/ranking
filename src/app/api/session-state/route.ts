@@ -1,29 +1,29 @@
 import { NextResponse } from 'next/server';
 import { getServerPocketBase } from '@/lib/pbServer';
+import { sessionCacheMatches } from '@/lib/sessionCache.mjs';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
 export const fetchCache = 'force-no-store';
 
-// ── Server-side cache (1s TTL) ──────────────────────────────────────────────
+// ── Server-side cache (1.5s TTL) ──────────────────────────────────────────────
 let cachedSession: { data: Record<string, unknown>; ts: number; id: string; isLatest?: boolean } | null = null;
-const CACHE_TTL = 1000;
+const CACHE_TTL = 1500;
 
 /**
  * GET /api/session-state?id=<sessionId>
  * Returns full session record, cached server-side for 1s.
  */
 export async function GET(req: Request) {
+  const sessionId = new URL(req.url).searchParams.get('id');
   try {
-    const url = new URL(req.url);
-    const sessionId = url.searchParams.get('id');
 
     if (!sessionId) {
       return NextResponse.json({ error: 'Missing id' }, { status: 400 });
     }
 
     // Return cached if fresh
-    if (cachedSession && (cachedSession.id === sessionId || (sessionId === 'latest' && cachedSession.isLatest)) && Date.now() - cachedSession.ts < CACHE_TTL) {
+    if (cachedSession && sessionCacheMatches(cachedSession, sessionId) && Date.now() - cachedSession.ts < CACHE_TTL) {
       return NextResponse.json({ success: true, session: cachedSession.data });
     }
 
@@ -58,7 +58,7 @@ export async function GET(req: Request) {
     return NextResponse.json({ success: true, session: record });
   } catch (error) {
     console.error('[session-state] GET Error:', error);
-    if (cachedSession) {
+    if (cachedSession && sessionCacheMatches(cachedSession, sessionId)) {
       return NextResponse.json({ success: true, session: cachedSession.data, stale: true });
     }
     return NextResponse.json({ error: 'Failed to get session' }, { status: 500 });
@@ -180,16 +180,15 @@ export async function PATCH(req: Request) {
 
     const updated = await pb.collection('ranking').update(id, data, { $autoCancel: false });
 
-    console.log('[session-state] PATCH updated teamleaders:', JSON.stringify((updated as Record<string, unknown>).teamleaders));
+    // Write-through cache: immediately update RAM cache with the fresh record
+    cachedSession = {
+      data: updated as unknown as Record<string, unknown>,
+      ts: Date.now(),
+      id,
+      isLatest: true,
+    };
 
-    // Verify: re-read to confirm PB persisted the change
-    const verify = await pb.collection('ranking').getOne(id, { $autoCancel: false });
-    console.log('[session-state] PATCH verify teamleaders:', JSON.stringify((verify as Record<string, unknown>).teamleaders));
-
-    // Invalidate cache so next GET returns fresh data immediately
-    cachedSession = null;
-
-    return NextResponse.json({ success: true, session: verify });
+    return NextResponse.json({ success: true, session: updated });
   } catch (error) {
     console.error('[session-state] PATCH Error:', error);
     return NextResponse.json({ error: 'Failed to update session', detail: String(error) }, { status: 500 });

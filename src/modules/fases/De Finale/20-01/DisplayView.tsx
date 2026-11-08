@@ -1,10 +1,11 @@
 "use client";
+import { SHOW_TRAILER_URL } from '@/show/content';
 import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import type { FaseCommonProps } from '@/types/fases';
 import { ENDGAME_CARDS, EndgameState, DEFAULT_ENDGAME_STATE } from './endgameData';
 import CodedEndgameReveal from '@/components/endgame/CodedEndgameReveal';
-import SpookyTrailerTitle from '@/components/common/SpookyTrailerTitle';
-import EndgameHalloweenQR from '@/components/endgame/EndgameHalloweenQR';
+import { ShowTrailerTitle } from '@/show/branding';
+import { ShowFinaleCard } from '@/show/branding';
 
 const STORAGE_KEY = 'ranking_endgame_state';
 
@@ -338,8 +339,8 @@ const DisplayView: React.FC<FaseCommonProps> = ({
           <h2
             className="text-white text-3xl md:text-5xl font-normal uppercase tracking-wider"
             style={{
-              fontFamily: '"BrewHouse-Aged", "BrewHouse", sans-serif',
-              textShadow: '0 0 20px rgba(255,117,24,0.8)'
+              fontFamily: 'var(--show-font-display)',
+              textShadow: '0 0 20px rgba(var(--show-glow-rgb),0.8)'
             }}
           >
             Kies een Kaart
@@ -391,7 +392,7 @@ const DisplayView: React.FC<FaseCommonProps> = ({
       </div>
 
       {/* Coded Pure Animation Endgame Reveal */}
-      {isRevealActive && activeCard && (
+      {(state.playbackState === 'paused' || state.playbackState === 'playing' || state.playbackState === 'finished') && activeCard && (
         <CodedEndgameReveal
           card={activeCard}
           playbackState={state.playbackState}
@@ -406,7 +407,7 @@ const DisplayView: React.FC<FaseCommonProps> = ({
         <div className="fixed inset-0 z-50 bg-black flex items-center justify-center">
           <video
             ref={trailerVideoRef}
-            src="/pics/HalloweenTrailer/trailercreepy.m4v"
+            src={SHOW_TRAILER_URL}
             className="w-full h-full object-cover"
             playsInline
             autoPlay
@@ -426,7 +427,7 @@ const DisplayView: React.FC<FaseCommonProps> = ({
             }}
             onEnded={() => handleEndTrailer()}
           />
-          <SpookyTrailerTitle faseKey="20/01" customHeading="FNUIKENDE FINALE" />
+          <ShowTrailerTitle faseKey="20/01" customHeading="FNUIKENDE FINALE" />
           <button
             onClick={handleEndTrailer}
             className="absolute bottom-6 right-6 z-50 bg-white/10 hover:bg-white/20 border border-white/30 text-white/70 hover:text-white px-5 py-2 rounded-full text-sm font-mono tracking-wider backdrop-blur-sm transition-all cursor-pointer"
@@ -442,7 +443,7 @@ const DisplayView: React.FC<FaseCommonProps> = ({
           isEndTitle ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'
         }`}
       >
-        {isEndTitle && <EndgameHalloweenQR />}
+        {isEndTitle && <ShowFinaleCard />}
       </div>
     </div>
   );

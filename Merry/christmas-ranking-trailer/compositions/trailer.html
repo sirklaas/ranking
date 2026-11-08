@@ -1,0 +1,49 @@
+<template>
+  <style>
+    :root { --night: #020514; }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    #root { position: absolute; inset: 0; overflow: hidden; font-family: Inter, Arial, sans-serif; background: var(--night); }
+    .clip { position: absolute; inset: 0; }
+    #night-sky { background: radial-gradient(ellipse at 50% 44%, #153d89 0%, #081a4c 32%, #020514 74%); }
+    #halo { position: absolute; width: 980px; height: 980px; left: 470px; top: 45px; border: 1px solid rgba(220,176,79,.48); border-radius: 50%; box-shadow: 0 0 90px rgba(45,102,216,.25), inset 0 0 100px rgba(15,53,132,.38); }
+    #snow { position: absolute; inset: 0; background-image: radial-gradient(circle, rgba(255,255,255,.95) 0 2px, transparent 3px), radial-gradient(circle, rgba(222,193,121,.8) 0 1.5px, transparent 2.5px); background-size: 160px 160px, 230px 230px; background-position: 15px 20px, 70px 80px; opacity: .42; }
+    #opening-copy, #rank-copy { display: flex; align-items: center; justify-content: center; text-align: center; z-index: 3; }
+    .eyebrow { color: #e3c374; font-size: 28px; font-weight: 700; letter-spacing: .42em; text-transform: uppercase; }
+    .opening-line { margin-top: 24px; color: #fff6d6; font-family: Georgia, serif; font-size: 112px; line-height: 1; letter-spacing: -.045em; }
+    #rank-copy { top: 660px; align-items: flex-start; }
+    #rank-copy p { color: #f8e8bd; font-size: 29px; font-weight: 700; letter-spacing: .36em; text-transform: uppercase; }
+    #logo-frame { z-index: 4; display: flex; align-items: center; justify-content: center; }
+    #logo-wrap { position: relative; width: 1420px; height: 860px; display: flex; align-items: center; justify-content: center; }
+    #logo-glow { position: absolute; width: 1080px; height: 720px; border-radius: 50%; background: radial-gradient(ellipse, rgba(28,77,170,.75), rgba(2,5,20,0) 68%); }
+    #logo { position: relative; width: 1340px; max-height: 850px; object-fit: contain; filter: drop-shadow(0 26px 34px rgba(0,0,0,.65)); }
+    .ribbon { position: absolute; z-index: 0; height: 118px; width: 630px; background: linear-gradient(180deg, #174caa 0%, #071a54 48%, #0b2f80 100%); border-top: 4px solid #e5bd62; border-bottom: 4px solid #d5a443; box-shadow: 0 16px 25px rgba(0,0,0,.35); }
+    #ribbon-left { left: -80px; top: 250px; width: 820px; border-radius: 78% 18% 18% 75%; transform: rotate(-16deg); transform-origin: right center; }
+    #ribbon-right { right: -80px; top: 250px; width: 820px; border-radius: 18% 78% 75% 18%; transform: rotate(16deg); transform-origin: left center; }
+    #ribbon-left-low { left: -70px; top: 454px; width: 720px; border-radius: 75% 18% 18% 78%; transform: rotate(13deg); transform-origin: right center; }
+    #ribbon-right-low { right: -70px; top: 454px; width: 720px; border-radius: 18% 75% 78% 18%; transform: rotate(-13deg); transform-origin: left center; }
+    .spark { position: absolute; z-index: 4; color: #fff8d8; font-size: 35px; text-shadow: 0 0 14px #e2b64d, 0 0 28px #f7df92; }
+    #spark-one { left: 337px; top: 178px; } #spark-two { left: 1040px; top: 278px; } #spark-three { left: 467px; top: 430px; } #spark-four { left: 945px; top: 524px; }
+    #star { position: absolute; z-index: 1; top: 84px; left: 902px; color: #fff2c5; font-size: 70px; text-shadow: 0 0 28px #d59f38; }
+    #final-tag { z-index: 5; top: 875px; display: flex; justify-content: center; align-items: flex-start; }
+    #final-tag span { color: #fff4cf; background: rgba(4,14,43,.72); border: 1px solid rgba(224,181,75,.7); border-radius: 999px; padding: 17px 38px 16px; font-size: 30px; font-weight: 700; letter-spacing: .22em; text-transform: uppercase; }
+  </style>
+  <div data-hf-id="hf-9tvb" id="root" data-composition-id="trailer" data-width="1920" data-height="1080" data-motion-blur="on">
+    <div data-hf-id="hf-smi6" id="night-sky" class="clip" data-start="0" data-duration="8" data-track-index="0"><div data-hf-id="hf-tyg7" id="halo"></div><div data-hf-id="hf-kt5o" id="snow"></div></div>
+    <div data-hf-id="hf-non7" id="logo-frame" class="clip" data-start="0" data-duration="8" data-track-index="1"><div data-hf-id="hf-c77p" id="logo-wrap"><div data-hf-id="hf-f9u6" id="logo-glow"></div><div id="ribbon-left" class="ribbon"></div><div id="ribbon-right" class="ribbon"></div><div id="ribbon-left-low" class="ribbon"></div><div id="ribbon-right-low" class="ribbon"></div><img data-hf-id="hf-fbb9" id="logo" src="assets/image_001.png" alt="Merry Christmas Ranking Show" /><span id="spark-one" class="spark" data-layout-ignore>✦</span><span id="spark-two" class="spark" data-layout-ignore>✧</span><span id="spark-three" class="spark" data-layout-ignore>✦</span><span id="spark-four" class="spark" data-layout-ignore>✧</span><span data-hf-id="hf-r1m8" id="star">✦</span></div></div>
+    <div data-hf-id="hf-ngsp" id="final-tag" class="clip" data-start="5.4" data-duration="2.6" data-track-index="2"><span data-hf-id="hf-nvd6" id="final-tag-inner">Merry Christmas Ranking Show</span></div>
+  </div>
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    tl.fromTo('#logo-wrap', { opacity: 0, scale: .48, filter: 'blur(18px)' }, { opacity: 1, scale: 1, filter: 'blur(0px)', duration: 1.05, ease: 'expo.out' }, 0)
+      .fromTo('#ribbon-left', { clipPath: 'inset(0 0 0 100%)' }, { clipPath: 'inset(0 0 0 0%)', duration: 1.15, ease: 'power3.out' }, .18)
+      .fromTo('#ribbon-right', { clipPath: 'inset(0 100% 0 0)' }, { clipPath: 'inset(0 0 0 0)', duration: 1.15, ease: 'power3.out' }, .26)
+      .fromTo('#ribbon-left-low', { clipPath: 'inset(0 0 0 100%)' }, { clipPath: 'inset(0 0 0 0%)', duration: 1.1, ease: 'power3.out' }, .52)
+      .fromTo('#ribbon-right-low', { clipPath: 'inset(0 100% 0 0)' }, { clipPath: 'inset(0 0 0 0)', duration: 1.1, ease: 'power3.out' }, .6)
+      .fromTo('.spark', { opacity: 0, scale: .1, rotation: -65 }, { opacity: 1, scale: 1, rotation: 0, duration: .36, stagger: .18, ease: 'power4.out' }, 1.08)
+      .fromTo('#star', { opacity: 0, scale: .12, rotation: -42 }, { opacity: 1, scale: 1, rotation: 0, duration: .64, ease: 'power4.out' }, 1.2)
+      .fromTo('#final-tag-inner', { opacity: 0, y: 20, filter: 'blur(7px)' }, { opacity: 1, y: 0, filter: 'blur(0px)', duration: .38, ease: 'power4.out' }, 5.48)
+      .to('#snow', { backgroundPosition: '115px 180px, 150px 250px', duration: 8, ease: 'none' }, 0)
+      .to('#logo-glow', { opacity: .55, duration: 1.3, ease: 'power2.inOut' }, 4.1);
+    window.__timelines['trailer'] = tl;
+  </script>
+</template>

@@ -1,4 +1,5 @@
 "use client";
+import { SHOW_TRAILER_URL } from '@/show/content';
 import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import type { FaseCommonProps } from '@/types/fases';
 import { ENDGAME_CARDS, EndgameState, DEFAULT_ENDGAME_STATE, EndgameCard } from './endgameData';
@@ -160,9 +161,10 @@ const PresenterView: React.FC<FaseCommonProps> = ({
       ? [...state.usedCards, state.selectedCard]
       : state.usedCards;
 
-    const newRevealed = state.selectedCard && !state.revealedCards.includes(state.selectedCard)
-      ? [...state.revealedCards, state.selectedCard]
-      : state.revealedCards;
+    const revealedCards = state.revealedCards ?? [];
+    const newRevealed = state.selectedCard && !revealedCards.includes(state.selectedCard)
+      ? [...revealedCards, state.selectedCard]
+      : revealedCards;
 
     const next: EndgameState = {
       ...state,
@@ -287,7 +289,7 @@ const PresenterView: React.FC<FaseCommonProps> = ({
       {/* Hidden audio players */}
       <audio ref={audioPlayerRef} />
       <audio ref={endTitleAudioRef} src="/endgame/Lawineboys.m4a" />
-      <audio ref={trailerAudioRef} src="/pics/HalloweenTrailer/trailercreepy.m4v" />
+      <audio ref={trailerAudioRef} src={SHOW_TRAILER_URL} />
 
       {/* Header - Slim single line to preserve vertical space */}
       <div className="flex items-center justify-between gap-3 mb-2 pb-1.5 border-b border-white/10 flex-shrink-0">

@@ -12,6 +12,7 @@ import * as top3Logic from '@/modules/top3/logic';
 import { Top3State } from '@/modules/top3/types';
 import * as top10Logic from '@/modules/top10/logic';
 import { Top10State } from '@/modules/top10/types';
+import { broadcastSessionPatch } from '@/lib/localDisplaySync';
 
 const APP_VERSION = "v9.4.51";
 
@@ -160,6 +161,9 @@ export default function PresenterPage() {
             method: 'DELETE',
           }).catch(() => {});
         }
+        // Broadcast immediately to Display in 0 ms over local channel (MacBook is the boss)
+        broadcastSessionPatch(sessionId, updateData);
+
         await rankingService.updateSession(sessionId, updateData);
         // Also update via server-side /api/session-state to immediately bust cache for Display
         try {
@@ -796,9 +800,23 @@ export default function PresenterPage() {
 
           if (curPhase === 'voting') {
             if (selectedSession) {
-              const newState = await top3Logic.showResults(selectedSession.id, t3 || top3Logic.getInitialState());
+              const localVotes = t3?.currentQuestion?.votes || [];
+              const immediateResults = top3Logic.computeResults(localVotes);
+              const immediateState: Top3State = {
+                ...(t3 || top3Logic.getInitialState()),
+                currentQuestion: {
+                  ...(t3?.currentQuestion || top3Logic.getInitialState().currentQuestion),
+                  phase: 'results',
+                  results: immediateResults,
+                },
+              };
               localWriteTs.current = Date.now();
-              setModuleStates((prev) => ({ ...prev, top3_state: JSON.stringify(newState) }));
+              setModuleStates((prev) => ({ ...prev, top3_state: JSON.stringify(immediateState) }));
+              broadcastSessionPatch(selectedSession.id, { top3_state: JSON.stringify(immediateState) });
+
+              top3Logic.showResults(selectedSession.id, immediateState).then((freshState) => {
+                setModuleStates((prev) => ({ ...prev, top3_state: JSON.stringify(freshState) }));
+              }).catch(console.error);
             }
             return;
           }
@@ -812,9 +830,23 @@ export default function PresenterPage() {
 
           if (curPhase === 'voting') {
             if (selectedSession) {
-              const newState = await top10Logic.showResults(selectedSession.id, t10 || top10Logic.getInitialState());
+              const localVotes = t10?.currentQuestion?.votes || [];
+              const immediateResults = top10Logic.computeResults(localVotes);
+              const immediateState: Top10State = {
+                ...(t10 || top10Logic.getInitialState()),
+                currentQuestion: {
+                  ...(t10?.currentQuestion || top10Logic.getInitialState().currentQuestion),
+                  phase: 'results',
+                  results: immediateResults,
+                },
+              };
               localWriteTs.current = Date.now();
-              setModuleStates((prev) => ({ ...prev, top10_state: JSON.stringify(newState) }));
+              setModuleStates((prev) => ({ ...prev, top10_state: JSON.stringify(immediateState) }));
+              broadcastSessionPatch(selectedSession.id, { top10_state: JSON.stringify(immediateState) });
+
+              top10Logic.showResults(selectedSession.id, immediateState).then((freshState) => {
+                setModuleStates((prev) => ({ ...prev, top10_state: JSON.stringify(freshState) }));
+              }).catch(console.error);
             }
             return;
           }
@@ -927,7 +959,6 @@ export default function PresenterPage() {
                     preload="auto"
                     autoPlay
                     muted={!presenterAudio}
-                    defaultMuted
                     playsInline
                     onClick={(e) => {
                       const v = e.currentTarget;

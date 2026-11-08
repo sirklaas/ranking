@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import CreepyRankingLogo from '@/components/common/CreepyRankingLogo';
+import { ShowLogo } from '@/show/branding';
 
 interface TrailerTitleCardProps {
   title: string;
@@ -95,7 +95,7 @@ export default function TrailerTitleCard({
           minHeight: '105px',
         }}
       >
-        <CreepyRankingLogo />
+        <ShowLogo />
       </div>
 
       {/* Ambient background glowing circles */}

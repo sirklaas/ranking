@@ -1,0 +1,9 @@
+{
+  "duration": 8,
+  "assertions": [
+    { "kind": "appearsBy", "selector": "#opening-inner", "bySec": 0.6 },
+    { "kind": "before", "a": "#opening-inner", "b": "#logo-wrap" },
+    { "kind": "staysInFrame", "selector": "#logo-wrap" },
+    { "kind": "keepsMoving", "withinSelector": "#root", "maxStaticSec": 2.2 }
+  ]
+}

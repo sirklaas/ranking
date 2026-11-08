@@ -1,6 +1,7 @@
 import { KrakendeState, KrakendePhase, KrakendeLanguage, KrakendeTrait } from './types';
 import { DEFAULT_POSITIVE_TRAITS, DEFAULT_NEGATIVE_TRAITS } from './defaults';
 import { rankingService } from '@/lib/pocketbase';
+import { broadcastSessionPatch } from '@/lib/localDisplaySync';
 
 export const getInitialState = (): KrakendeState => ({
   phase: 'positive-voting',
@@ -233,7 +234,10 @@ export const updateState = async (sessionId: string, updater: (current: Krakende
       // 3. Apply changes via updater function
       const newState = updater(current);
 
-      // 4. Save to top-level krakende_state field
+      // 4. Save to top-level krakende_state field and broadcast immediately to Display
+      broadcastSessionPatch(sessionId, {
+        krakende_state: JSON.stringify(newState),
+      });
       await rankingService.updateSession(sessionId, {
         krakende_state: JSON.stringify(newState),
       });

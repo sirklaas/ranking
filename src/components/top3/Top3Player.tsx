@@ -4,7 +4,7 @@ import React, { useState, useEffect } from 'react';
 import { Top3State } from '@/modules/top3/types';
 import { hasPlayerVoted } from '@/modules/top3/logic';
 import TrailerTitleCard from '@/components/common/TrailerTitleCard';
-import CreepyRankingLogo from '@/components/common/CreepyRankingLogo';
+import { ShowLogo } from '@/show/branding';
 
 interface Top3PlayerProps {
   state: Top3State;
@@ -189,7 +189,7 @@ export default function Top3Player({
           className="relative z-20 shrink-0 bg-cover bg-center bg-no-repeat py-3 flex items-center justify-center"
           style={{ backgroundImage: 'url(/assets/band.webp)', minHeight: '105px' }}
         >
-          <CreepyRankingLogo />
+          <ShowLogo />
         </div>
 
         {/* Heading - bring forward */}

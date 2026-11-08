@@ -3,6 +3,7 @@ export const dynamic = 'force-dynamic';
 
 import { NextRequest, NextResponse } from 'next/server';
 import { getServerPocketBase } from '@/lib/pbServer';
+import { getMotherfileContext as getConfiguredMotherfileContext } from '@/lib/motherfileContext.mjs';
 
 const HARDCODED_COLLECTION = 'motherfile';
 const HARDCODED_RECORD_ID = 'vb0waum2c1yevsg';
@@ -13,6 +14,7 @@ async function getMotherfileContext(pb: Awaited<ReturnType<typeof getServerPocke
   const envName = (process.env.PB_MOTHERFILE_COLLECTION || '').trim();
   const candidates = Array.from(new Set([envName, 'motherfile', 'Motherfile'].filter(Boolean)));
   const explicitId = (process.env.PB_MOTHERFILE_RECORD_ID || '').trim();
+  if (explicitId) return getConfiguredMotherfileContext(pb, process.env);
 
   let lastError: unknown = null;
   const trace: ResolveTrace = [];

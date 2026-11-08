@@ -1,12 +1,14 @@
 'use client';
 
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import Image from 'next/image';
-import CreepyRankingLogo from '@/components/common/CreepyRankingLogo';
+import { ShowLogo } from '@/show/branding';
+import { findSessionForCode } from '@/show/sessionSelection.mjs';
 import { rankingService, teamService, faseService, motherfileService, MotherfileFases } from '@/lib/pocketbase';
 import '@/modules/fases/auto-register';
 import { FASES, findFaseModule } from '@/modules/fases';
 import { safeJsonStr } from '@/lib/jsonUtils';
+import { useSingleFlightPoll } from '@/lib/useSingleFlightPoll';
 
 const APP_VERSION = 'v9.4.51';
 
@@ -131,6 +133,7 @@ const MemoTypewriterHeading = React.memo(
 export default function PlayerPage() {
   const [teamNumber, setTeamNumber] = useState('');
   const [currentSession, setCurrentSession] = useState<RankingSession | null>(null);
+  const [sessionError, setSessionError] = useState<string | null>(null);
   const [teamMembers, setTeamMembers] = useState<string[]>([]);
   const [showTeamInfo, setShowTeamInfo] = useState(false);
   const [showWelcomePopup, setShowWelcomePopup] = useState(false);
@@ -207,24 +210,38 @@ export default function PlayerPage() {
     }
   }, [currentSession?.current_fase, teamNumber, selectedPlayerName, currentPhase]);
 
-  // Load PocketBase session based on URL code or latest
+  // Load session from server API (RAM cached) with PB fallback
   useEffect(() => {
     const loadSessionData = async () => {
       try {
         const params = new URLSearchParams(window.location.search);
         const code = params.get('code');
 
-        const sessions = await rankingService.getAllSessions();
-        if (sessions && sessions.length > 0) {
-          let selectedSession = sessions[0] as unknown as RankingSession;
-
-          if (code) {
-            const found = sessions.find(s => s.id === code || s.id.startsWith(code));
-            if (found) selectedSession = found as unknown as RankingSession;
+        if (!code) {
+          // Fast path: load latest session via server RAM cache
+          try {
+            const res = await fetch('/api/session-state?id=latest');
+            if (res.ok) {
+              const data = await res.json();
+              if (data?.session) {
+                setSessionError(null);
+                setCurrentSession(data.session as unknown as RankingSession);
+                return;
+              }
+            }
+          } catch {
+            // fallback to direct PB
           }
-
-          setCurrentSession(selectedSession);
         }
+
+        const sessions = await rankingService.getAllSessions();
+        const selectedSession = findSessionForCode(sessions, code);
+        if (!selectedSession) {
+          setSessionError(code ? 'Deze showcode is niet gevonden. Scan de juiste QR-code opnieuw.' : 'Er is geen actieve show gevonden.');
+          return;
+        }
+        setSessionError(null);
+        setCurrentSession(selectedSession as unknown as RankingSession);
       } catch (error) {
         console.error('Failed to load session data (PocketBase):', error);
       }
@@ -450,83 +467,74 @@ export default function PlayerPage() {
     }
   };
 
-  // Poll session state via cached server proxy (no direct PB connections from phones)
-  useEffect(() => {
-    if (!currentSession) return;
-    const sessionId = currentSession.id;
+  // Poll session state via single-flight cache proxy with jitter (avoids request storms)
+  const pollPlayerSession = useCallback(async (signal: AbortSignal) => {
+    if (!currentSession?.id) return;
+    try {
+      const sessionId = currentSession.id;
+      const params = new URLSearchParams(window.location.search);
+      const pollId = params.get('code') ? sessionId : 'latest';
 
-    const parseModuleStates = (data: Record<string, unknown>) => {
+      const res = await fetch(`/api/session-state?id=${encodeURIComponent(pollId)}`, { signal });
+      if (!res.ok) return;
+      const { session: fresh } = await res.json();
+      if (!fresh) return;
+
+      if (fresh.id !== currentSession.id) {
+        setCurrentSession(fresh);
+        return;
+      }
+
+      // Parse module states
       Object.values(FASES).forEach((mod) => {
         const sf = mod.stateField;
         if (!sf) return;
-        const str = safeJsonStr(data[sf]);
+        const str = safeJsonStr(fresh[sf]);
         if (str) setModuleStates((prev) => (prev[sf] === str ? prev : { ...prev, [sf]: str }));
       });
-    };
 
-    parseModuleStates(currentSession as Record<string, unknown>);
+      setCurrentSession((prev: RankingSession | null) => {
+        if (!prev) return fresh;
+        const prevJoined = JSON.stringify(prev.joined_players || []);
+        const freshJoined = JSON.stringify(fresh.joined_players || []);
+        const prevLeaders = JSON.stringify((prev as Record<string, unknown>).teamleaders || {});
+        const freshLeaders = JSON.stringify((fresh as Record<string, unknown>).teamleaders || {});
 
-    let active = true;
-    const poll = async () => {
-      if (!active) return;
-      try {
-        // If the player scanned a specific game QR, stick to it. If they just went to /player, track the latest show!
-        const params = new URLSearchParams(window.location.search);
-        const pollId = params.get('code') ? sessionId : 'latest';
-
-        const res = await fetch(`/api/session-state?id=${encodeURIComponent(pollId)}`);
-        if (!active || !res.ok) return;
-        const { session: fresh } = await res.json();
-        if (!active || !fresh) return;
-
-        // Handle full session replacement if a new game took over the 'latest' slot
-        if (fresh.id !== currentSession.id) {
-          setCurrentSession(fresh);
-          return;
+        if (fresh.current_fase === '01/01' && prev.current_fase !== '01/01') {
+          try {
+            localStorage.removeItem(getPlayerStorageKey('rankingPlayerData'));
+            localStorage.removeItem('krakende_pos_choice');
+            localStorage.removeItem('krakende_neg_choice');
+            localStorage.removeItem('me_player_data');
+          } catch (e) {}
+          setTeamNumber('');
+          setSelectedPlayerName('');
+          setTeamMembers([]);
+          setShowTeamInfo(false);
+          setVotedTeamLeader(null);
+          setCurrentPhase('team');
         }
 
-        parseModuleStates(fresh as Record<string, unknown>);
-        setCurrentSession((prev: RankingSession | null) => {
-          if (!prev) return fresh;
-          const prevJoined = JSON.stringify(prev.joined_players || []);
-          const freshJoined = JSON.stringify(fresh.joined_players || []);
-          const prevLeaders = JSON.stringify((prev as Record<string, unknown>).teamleaders || {});
-          const freshLeaders = JSON.stringify((fresh as Record<string, unknown>).teamleaders || {});
-          
-          if (fresh.current_fase === '01/01' && prev.current_fase !== '01/01') {
-            try {
-              localStorage.removeItem(getPlayerStorageKey('rankingPlayerData'));
-              localStorage.removeItem('krakende_pos_choice');
-              localStorage.removeItem('krakende_neg_choice');
-              localStorage.removeItem('me_player_data');
-            } catch (e) {}
-            setTeamNumber('');
-            setSelectedPlayerName('');
-            setTeamMembers([]);
-            setShowTeamInfo(false);
-            setVotedTeamLeader(null);
-            setCurrentPhase('team');
-          }
-
-          if (
-            prev.current_fase === fresh.current_fase &&
-            prevJoined === freshJoined &&
-            prevLeaders === freshLeaders
-          ) {
-            return prev;
-          }
-          return {
-            ...prev,
-            ...fresh,
-          };
-        });
-      } catch { /* silent */ }
-    };
-    const timer = setInterval(poll, 1000);
-    poll();
-
-    return () => { active = false; clearInterval(timer); };
+        if (
+          prev.current_fase === fresh.current_fase &&
+          prevJoined === freshJoined &&
+          prevLeaders === freshLeaders
+        ) {
+          return prev;
+        }
+        return {
+          ...prev,
+          ...fresh,
+        };
+      });
+    } catch { /* silent */ }
   }, [currentSession?.id]);
+
+  useSingleFlightPoll(pollPlayerSession, 1000, {
+    enabled: !!currentSession?.id,
+    jitterMs: 300,
+    timeoutMs: 8000,
+  });
 
   // Fade out and close the welcome popup (1s)
   const closeWelcomePopup = () => {
@@ -666,6 +674,10 @@ export default function PlayerPage() {
     }
   }
 
+  if (sessionError) {
+    return <div className="min-h-screen flex items-center justify-center bg-zinc-950 text-white p-6 text-center" role="alert">{sessionError}</div>;
+  }
+
   // Prevent flash of onboarding screens if localStorage is still being checked
   if (isInitializing) {
     return (
@@ -718,7 +730,7 @@ export default function PlayerPage() {
             minHeight: '120px'
           }}
         >
-          <CreepyRankingLogo />
+          <ShowLogo />
         </div>
 
         {/* Sections 4-5: Dynamic Heading with Typewriter Animation */}

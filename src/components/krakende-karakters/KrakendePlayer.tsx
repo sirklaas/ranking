@@ -454,7 +454,7 @@ export default function KrakendePlayer({
               <span className="text-4xl animate-bounce">👉</span>
               <button
                 onClick={handleConfirm}
-                className="w-full py-4 px-4 rounded-2xl text-xl font-bold transition-all active:scale-95 bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-400 hover:to-amber-400 text-white border-2 border-white shadow-[0_0_25px_rgba(249,115,22,0.7)]"
+                className="w-full py-4 px-4 rounded-2xl text-xl font-bold transition-all active:scale-95 bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-400 hover:to-amber-400 text-white border-2 border-white shadow-[0_0_25px_rgba(var(--show-highlight-rgb),0.7)]"
                 style={{
                   fontFamily: '"Barlow Semi Condensed", sans-serif',
                 }}

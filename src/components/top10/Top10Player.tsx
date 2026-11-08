@@ -4,7 +4,7 @@ import React, { useState, useMemo } from 'react';
 import { Top10State } from '@/modules/top10/types';
 import { hasPlayerVoted } from '@/modules/top10/logic';
 import TrailerTitleCard from '@/components/common/TrailerTitleCard';
-import CreepyRankingLogo from '@/components/common/CreepyRankingLogo';
+import { ShowLogo } from '@/show/branding';
 
 interface Top10PlayerProps {
     state: Top10State;
@@ -234,7 +234,7 @@ export default function Top10Player({
                     className="relative z-20 w-full bg-cover bg-center bg-no-repeat shrink-0 top-0 left-0 py-3 flex items-center justify-center"
                     style={{ backgroundImage: 'url(/assets/band.webp)', minHeight: '105px' }}
                 >
-                    <CreepyRankingLogo />
+                    <ShowLogo />
                 </div>
 
                 {/* Heading */}

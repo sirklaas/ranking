@@ -1,0 +1,854 @@
+{
+  "version": 1,
+  "historyId": "456cfb25-5c7b-4c5f-8ffb-eea3644a32eb",
+  "currentRevision": "c9223f7f-82c6-4aba-9b4c-facb128bad73",
+  "pendingChanges": false,
+  "files": {
+    ".media/manifest.jsonl": {
+      "hash": "5b109c59ed13834928cf243757f49864a8da380505d115b1b67679482d2d8b54",
+      "content": "/Users/mac/.cache/hyperframes/history/456cfb25-5c7b-4c5f-8ffb-eea3644a32eb/blobs/5b/5b109c59ed13834928cf243757f49864a8da380505d115b1b67679482d2d8b54"
+    },
+    "AGENTS.md": {
+      "hash": "1b36171117cb7c18f4100a0db6a3782ff2e096115995733200445cc2e80a4060",
+      "content": "/Users/mac/.cache/hyperframes/history/456cfb25-5c7b-4c5f-8ffb-eea3644a32eb/blobs/1b/1b36171117cb7c18f4100a0db6a3782ff2e096115995733200445cc2e80a4060"
+    },
+    "CLAUDE.md": {
+      "hash": "1b36171117cb7c18f4100a0db6a3782ff2e096115995733200445cc2e80a4060",
+      "content": "/Users/mac/.cache/hyperframes/history/456cfb25-5c7b-4c5f-8ffb-eea3644a32eb/blobs/1b/1b36171117cb7c18f4100a0db6a3782ff2e096115995733200445cc2e80a4060"
+    },
+    "assets/vendor/gsap.min.js": {
+      "hash": "92bb9a96476f983d212a2bc4f54c889039c1696dd4461d40a736860938570fbb",
+      "content": "/Users/mac/.cache/hyperframes/history/456cfb25-5c7b-4c5f-8ffb-eea3644a32eb/blobs/92/92bb9a96476f983d212a2bc4f54c889039c1696dd4461d40a736860938570fbb"
+    },
+    "compositions/trailer.html": {
+      "hash": "10ebde16c35c27f408b18a9dbd940fc1313bc9727d93bf66e38bd19fe13fadcf",
+      "content": "/Users/mac/.cache/hyperframes/history/456cfb25-5c7b-4c5f-8ffb-eea3644a32eb/blobs/10/10ebde16c35c27f408b18a9dbd940fc1313bc9727d93bf66e38bd19fe13fadcf"
+    },
+    "compositions/trailer.motion.json": {
+      "hash": "9a98f50850f2d4ace9928ea0656cb1e45476a47d4b8df48e29f6778487abe206",
+      "content": "/Users/mac/.cache/hyperframes/history/456cfb25-5c7b-4c5f-8ffb-eea3644a32eb/blobs/9a/9a98f50850f2d4ace9928ea0656cb1e45476a47d4b8df48e29f6778487abe206"
+    },
+    "hyperframes.json": {
+      "hash": "35a6d4ea79ebe911f0d81705f7aace5d8ff0316b745b0311d56af50c9c237cb7",
+      "content": "/Users/mac/.cache/hyperframes/history/456cfb25-5c7b-4c5f-8ffb-eea3644a32eb/blobs/35/35a6d4ea79ebe911f0d81705f7aace5d8ff0316b745b0311d56af50c9c237cb7"
+    },
+    "index.html": {
+      "hash": "77c857294b10018f01bb31fc8c8995f9e1ef7226e58c1d6d3616100bc015634f",
+      "content": "/Users/mac/.cache/hyperframes/history/456cfb25-5c7b-4c5f-8ffb-eea3644a32eb/blobs/77/77c857294b10018f01bb31fc8c8995f9e1ef7226e58c1d6d3616100bc015634f"
+    },
+    "meta.json": {
+      "hash": "058310fb2e9d7a9f443590f0942a262eb16d2507ea060821f97a9fe35348ccd9",
+      "content": "/Users/mac/.cache/hyperframes/history/456cfb25-5c7b-4c5f-8ffb-eea3644a32eb/blobs/05/058310fb2e9d7a9f443590f0942a262eb16d2507ea060821f97a9fe35348ccd9"
+    },
+    "package.json": {
+      "hash": "97012b01fe867f7acae002c196d4e89483c89d98ca2a19f1874f9a4084f495d5",
+      "content": "/Users/mac/.cache/hyperframes/history/456cfb25-5c7b-4c5f-8ffb-eea3644a32eb/blobs/97/97012b01fe867f7acae002c196d4e89483c89d98ca2a19f1874f9a4084f495d5"
+    },
+    "assets/image_001.png": {
+      "hash": "13306c91c1e40c773124eb85f7ddc405fb6568092991d1ace9b50e3d848e7d13",
+      "content": "/Users/mac/.cache/hyperframes/history/456cfb25-5c7b-4c5f-8ffb-eea3644a32eb/blobs/13/13306c91c1e40c773124eb85f7ddc405fb6568092991d1ace9b50e3d848e7d13"
+    }
+  },
+  "revisions": {
+    "b9b48e34-c581-40f0-aac1-1a1d04bf81c0": {
+      "actor": {
+        "kind": "outside",
+        "name": "Outside"
+      },
+      "label": "Changed outside the app",
+      "startedAt": 1793135407988,
+      "endedAt": 1793135407989,
+      "files": {
+        "compositions/trailer.html": {
+          "before": "/Users/mac/.cache/hyperframes/history/456cfb25-5c7b-4c5f-8ffb-eea3644a32eb/blobs/78/7872e21039f6d19723ef221cf12a3a60a2f5764cf32914cc977af655e012fe4d",
+          "after": "/Users/mac/.cache/hyperframes/history/456cfb25-5c7b-4c5f-8ffb-eea3644a32eb/blobs/fd/fd58e08a1d01d02e96b695f5a5d60418b312b76e9465bf01059548851b5138f3"
+        }
+      }
+    },
+    "ba6fc885-5c12-4255-852e-9cc6fa61af98": {
+      "actor": {
+        "kind": "outside",
+        "name": "Outside"
+      },
+      "label": "Changed outside the app",
+      "startedAt": 1793135428222,
+      "endedAt": 1793135428226,
+      "files": {
+        "compositions/trailer.html": {
+          "before": "/Users/mac/.cache/hyperframes/history/456cfb25-5c7b-4c5f-8ffb-eea3644a32eb/blobs/fd/fd58e08a1d01d02e96b695f5a5d60418b312b76e9465bf01059548851b5138f3",
+          "after": "/Users/mac/.cache/hyperframes/history/456cfb25-5c7b-4c5f-8ffb-eea3644a32eb/blobs/ca/ca9d14cd11028ad36b6b7d927b8b02ce11d19817e02453028479e11a311fed13"
+        },
+        "index.html": {
+          "before": "/Users/mac/.cache/hyperframes/history/456cfb25-5c7b-4c5f-8ffb-eea3644a32eb/blobs/eb/eb69b3278941fb62219353442c79a1fb93799fb2e23c5b047bedfb8dd40ed66a",
+          "after": "/Users/mac/.cache/hyperframes/history/456cfb25-5c7b-4c5f-8ffb-eea3644a32eb/blobs/77/77c857294b10018f01bb31fc8c8995f9e1ef7226e58c1d6d3616100bc015634f"
+        }
+      }
+    },
+    "72593172-0b96-472b-a60f-34d0f1127c1b": {
+      "actor": {
+        "kind": "outside",
+        "name": "Outside"
+      },
+      "label": "Changed outside the app",
+      "startedAt": 1793135622191,
+      "endedAt": 1793135624192,
+      "files": {
+        "compositions/trailer.html": {
+          "before": "/Users/mac/.cache/hyperframes/history/456cfb25-5c7b-4c5f-8ffb-eea3644a32eb/blobs/ca/ca9d14cd11028ad36b6b7d927b8b02ce11d19817e02453028479e11a311fed13",
+          "after": "/Users/mac/.cache/hyperframes/history/456cfb25-5c7b-4c5f-8ffb-eea3644a32eb/blobs/e2/e2f8f752376fdc5dc3d6510aa1e89564bba942ef00ecdf7b7df01180196f290e"
+        }
+      }
+    },
+    "274fba0e-f876-4dd4-a459-14f0c2acc830": {
+      "actor": {
+        "kind": "outside",
+        "name": "Outside"
+      },
+      "label": "Changed outside the app",
+      "startedAt": 1793135627628,
+      "endedAt": 1793135629628,
+      "files": {
+        "compositions/trailer.html": {
+          "before": "/Users/mac/.cache/hyperframes/history/456cfb25-5c7b-4c5f-8ffb-eea3644a32eb/blobs/e2/e2f8f752376fdc5dc3d6510aa1e89564bba942ef00ecdf7b7df01180196f290e",
+          "after": "/Users/mac/.cache/hyperframes/history/456cfb25-5c7b-4c5f-8ffb-eea3644a32eb/blobs/76/76cb6e4ce68b38b46118aad54d568735cf5ab15e0094d13615969e867a4c1c69"
+        }
+      }
+    },
+    "6e827c3a-29ac-4bfc-a893-0ba806c176c0": {
+      "actor": {
+        "kind": "outside",
+        "name": "Outside"
+      },
+      "label": "Changed outside the app",
+      "startedAt": 1793135632816,
+      "endedAt": 1793135634817,
+      "files": {
+        "compositions/trailer.html": {
+          "before": "/Users/mac/.cache/hyperframes/history/456cfb25-5c7b-4c5f-8ffb-eea3644a32eb/blobs/76/76cb6e4ce68b38b46118aad54d568735cf5ab15e0094d13615969e867a4c1c69",
+          "after": "/Users/mac/.cache/hyperframes/history/456cfb25-5c7b-4c5f-8ffb-eea3644a32eb/blobs/17/17b39d5e0358f33ca3fbced3f3e6a48fff428e518543c206d73fa56b9770cf84"
+        }
+      }
+    },
+    "c1e0c3aa-a4b0-45a6-bbcf-af4aa32e3013": {
+      "actor": {
+        "kind": "outside",
+        "name": "Outside"
+      },
+      "label": "Changed outside the app",
+      "startedAt": 1793135666630,
+      "endedAt": 1793135668631,
+      "files": {
+        "compositions/trailer.html": {
+          "before": "/Users/mac/.cache/hyperframes/history/456cfb25-5c7b-4c5f-8ffb-eea3644a32eb/blobs/17/17b39d5e0358f33ca3fbced3f3e6a48fff428e518543c206d73fa56b9770cf84",
+          "after": "/Users/mac/.cache/hyperframes/history/456cfb25-5c7b-4c5f-8ffb-eea3644a32eb/blobs/30/30d56050d2266f0bfc7b9931b480ef67ff20bb373e8c784142c5672c5e41bbc0"
+        }
+      }
+    },
+    "c9223f7f-82c6-4aba-9b4c-facb128bad73": {
+      "actor": {
+        "kind": "outside",
+        "name": "Outside"
+      },
+      "label": "Changed outside the app",
+      "startedAt": 1793136211565,
+      "endedAt": 1793136213566,
+      "files": {
+        "compositions/trailer.html": {
+          "before": "/Users/mac/.cache/hyperframes/history/456cfb25-5c7b-4c5f-8ffb-eea3644a32eb/blobs/30/30d56050d2266f0bfc7b9931b480ef67ff20bb373e8c784142c5672c5e41bbc0",
+          "after": "/Users/mac/.cache/hyperframes/history/456cfb25-5c7b-4c5f-8ffb-eea3644a32eb/blobs/10/10ebde16c35c27f408b18a9dbd940fc1313bc9727d93bf66e38bd19fe13fadcf"
+        }
+      }
+    }
+  },
+  "checks": {
+    "latest": {
+      "revision": "c9223f7f-82c6-4aba-9b4c-facb128bad73",
+      "id": "3da86368-3d73-4e77-8b45-fc710f651cd7"
+    },
+    "revisions": {
+      "b9b48e34-c581-40f0-aac1-1a1d04bf81c0": [
+        {
+          "id": "f118448e-1183-41e5-ab67-b990f8af32f4",
+          "scope": "project",
+          "metadata": {
+            "ok": true,
+            "browserSkipped": false,
+            "options": {
+              "samples": 9,
+              "atTransitions": false,
+              "maxIssues": 80,
+              "collapseStatic": true,
+              "tolerance": 2,
+              "timeout": 10000,
+              "contrast": true,
+              "strict": false,
+              "snapshots": false,
+              "browserGpuMode": "auto"
+            }
+          },
+          "createdAt": 1793135412211,
+          "contentHash": "9a9f3acf76d56c233a2e6738cff07fe43f895c705a60c272c2507b98a4c7c0eb",
+          "revision": "b9b48e34-c581-40f0-aac1-1a1d04bf81c0",
+          "inputFingerprint": "0856e58ee87b3ecfc4abaf9d07c79822efad19aea439ba311d6d8c354d2516b7",
+          "inputScope": "local-project-files",
+          "attribution": "recorded-revision",
+          "status": "cleaned",
+          "cleanedAfterRender": "6d3b2d87-805b-4d86-9537-d74ddf987b97"
+        }
+      ],
+      "ba6fc885-5c12-4255-852e-9cc6fa61af98": [
+        {
+          "id": "bc60d897-dc7b-4764-abd6-af92c2b020f5",
+          "scope": "project",
+          "metadata": {
+            "ok": true,
+            "browserSkipped": false,
+            "options": {
+              "samples": 9,
+              "atTransitions": false,
+              "maxIssues": 80,
+              "collapseStatic": true,
+              "tolerance": 2,
+              "timeout": 10000,
+              "contrast": true,
+              "strict": false,
+              "snapshots": false,
+              "browserGpuMode": "auto"
+            }
+          },
+          "createdAt": 1793135436070,
+          "contentHash": "5ebda6e151a72d0755dd7869a8243cff43a90448cbc8fabc963eb0febfe73d6b",
+          "revision": "ba6fc885-5c12-4255-852e-9cc6fa61af98",
+          "inputFingerprint": "3e55c009c1b92afb7ab7b1121e28699362f80fd9c545ddf08d8284170e442bd6",
+          "inputScope": "local-project-files",
+          "attribution": "recorded-revision",
+          "status": "cleaned",
+          "cleanedAfterRender": "539ae175-ed9c-4e72-aad9-b3f4eea8f921"
+        }
+      ],
+      "6e827c3a-29ac-4bfc-a893-0ba806c176c0": [
+        {
+          "id": "3c8f7f06-9026-408e-b0be-8a53cf39a296",
+          "scope": "project",
+          "metadata": {
+            "ok": false,
+            "browserSkipped": false,
+            "options": {
+              "samples": 9,
+              "atTransitions": false,
+              "maxIssues": 80,
+              "collapseStatic": true,
+              "tolerance": 2,
+              "timeout": 10000,
+              "contrast": true,
+              "strict": false,
+              "snapshots": false,
+              "browserGpuMode": "auto"
+            }
+          },
+          "createdAt": 1793135643196,
+          "contentHash": "99826f765675ee435b50e63bc1837adb8335d17c13b9b8236d61d1c220a04304",
+          "revision": "6e827c3a-29ac-4bfc-a893-0ba806c176c0",
+          "inputFingerprint": "4853f9cd3c340f06e7f423068356ce884cbbcfa7eab09ae391f46058d28f7f6d",
+          "inputScope": "local-project-files",
+          "attribution": "recorded-revision",
+          "status": "cleaned",
+          "cleanedAfterRender": "e36f002d-ab9b-4c1e-a72d-1afc80f63276"
+        }
+      ],
+      "c1e0c3aa-a4b0-45a6-bbcf-af4aa32e3013": [
+        {
+          "id": "48795b02-18b9-44cc-97a9-350062d332f1",
+          "scope": "project",
+          "report": "/Users/mac/GitHubLocal/RankingNW/Merry/christmas-ranking-trailer/.hyperframes/artifacts/checks/48795b02-18b9-44cc-97a9-350062d332f1.json",
+          "metadata": {
+            "ok": true,
+            "browserSkipped": false,
+            "options": {
+              "samples": 9,
+              "atTransitions": false,
+              "maxIssues": 80,
+              "collapseStatic": true,
+              "tolerance": 2,
+              "timeout": 10000,
+              "contrast": true,
+              "strict": false,
+              "snapshots": false,
+              "browserGpuMode": "auto"
+            }
+          },
+          "createdAt": 1793135675436,
+          "contentHash": "5ebda6e151a72d0755dd7869a8243cff43a90448cbc8fabc963eb0febfe73d6b",
+          "revision": "c1e0c3aa-a4b0-45a6-bbcf-af4aa32e3013",
+          "inputFingerprint": "7aa897d417b07dc1a80320770a0cf334d01a931654b09415934547580ba68150",
+          "inputScope": "local-project-files",
+          "attribution": "recorded-revision"
+        }
+      ],
+      "c9223f7f-82c6-4aba-9b4c-facb128bad73": [
+        {
+          "id": "3da86368-3d73-4e77-8b45-fc710f651cd7",
+          "scope": "project",
+          "report": "/Users/mac/GitHubLocal/RankingNW/Merry/christmas-ranking-trailer/.hyperframes/artifacts/checks/3da86368-3d73-4e77-8b45-fc710f651cd7.json",
+          "metadata": {
+            "ok": true,
+            "browserSkipped": false,
+            "options": {
+              "samples": 9,
+              "atTransitions": false,
+              "maxIssues": 80,
+              "collapseStatic": true,
+              "tolerance": 2,
+              "timeout": 10000,
+              "contrast": true,
+              "strict": false,
+              "snapshots": false,
+              "browserGpuMode": "auto"
+            }
+          },
+          "createdAt": 1793136225437,
+          "contentHash": "6779c4d4e068998d98acc50313d84d7ae90e8f80a80fa563eda379890342a884",
+          "revision": "c9223f7f-82c6-4aba-9b4c-facb128bad73",
+          "inputFingerprint": "997a9f80f8eb533bac35cc0aaaa1273c23dadcc37c21a7c2f46deba2f885d5c1",
+          "inputScope": "local-project-files",
+          "attribution": "recorded-revision"
+        }
+      ]
+    },
+    "unversioned": [
+      {
+        "id": "2e28366f-4300-4981-adf3-74e9bd262d78",
+        "scope": "project",
+        "report": "/Users/mac/GitHubLocal/RankingNW/Merry/christmas-ranking-trailer/.hyperframes/artifacts/checks/2e28366f-4300-4981-adf3-74e9bd262d78.json",
+        "metadata": {
+          "ok": true,
+          "browserSkipped": false,
+          "options": {
+            "samples": 9,
+            "atTransitions": false,
+            "maxIssues": 80,
+            "collapseStatic": true,
+            "tolerance": 2,
+            "timeout": 10000,
+            "contrast": true,
+            "strict": false,
+            "snapshots": true,
+            "browserGpuMode": "auto"
+          }
+        },
+        "createdAt": 1793135386905,
+        "contentHash": "514c63302c23a322bd23201128633cd84ea5fc3ca4d26863cf891835e2690f04",
+        "revision": null,
+        "inputFingerprint": "3e6797cd813f673afd83c2d9af1181f9ddaaa068003337775952e5f5cd161977",
+        "inputScope": "local-project-files",
+        "attribution": "unversioned"
+      }
+    ]
+  },
+  "snapshots": {
+    "latest": {
+      "revision": "c9223f7f-82c6-4aba-9b4c-facb128bad73",
+      "id": "b054e583-e555-4f16-b577-f806847e5834-5"
+    },
+    "revisions": {
+      "ba6fc885-5c12-4255-852e-9cc6fa61af98": [
+        {
+          "scope": "full",
+          "id": "90fceb79-54df-414f-b0c3-4d82ac5f0182-0",
+          "time": 0,
+          "metadata": {
+            "width": 1920,
+            "height": 1080,
+            "zoomScale": 1,
+            "browserGpuMode": "auto",
+            "warnings": [],
+            "partial": false
+          },
+          "createdAt": 1793135441630,
+          "contentHash": "54f0c15877a2ff2d1651c924151ffcf2bb1e0f4603dbc166f050c5995e03ed0f",
+          "revision": "ba6fc885-5c12-4255-852e-9cc6fa61af98",
+          "inputFingerprint": "3e55c009c1b92afb7ab7b1121e28699362f80fd9c545ddf08d8284170e442bd6",
+          "inputScope": "local-project-files",
+          "attribution": "recorded-revision",
+          "status": "cleaned",
+          "cleanedAfterRender": "539ae175-ed9c-4e72-aad9-b3f4eea8f921"
+        },
+        {
+          "scope": "full",
+          "id": "90fceb79-54df-414f-b0c3-4d82ac5f0182-1",
+          "time": 2.9,
+          "metadata": {
+            "width": 1920,
+            "height": 1080,
+            "zoomScale": 1,
+            "browserGpuMode": "auto",
+            "warnings": [],
+            "partial": false
+          },
+          "createdAt": 1793135441630,
+          "contentHash": "627733dca3faefd4b7c0c6ef0c0bbd4c99903f04e4b6fbffd3e23efafc795918",
+          "revision": "ba6fc885-5c12-4255-852e-9cc6fa61af98",
+          "inputFingerprint": "3e55c009c1b92afb7ab7b1121e28699362f80fd9c545ddf08d8284170e442bd6",
+          "inputScope": "local-project-files",
+          "attribution": "recorded-revision",
+          "status": "cleaned",
+          "cleanedAfterRender": "539ae175-ed9c-4e72-aad9-b3f4eea8f921"
+        },
+        {
+          "scope": "full",
+          "id": "90fceb79-54df-414f-b0c3-4d82ac5f0182-2",
+          "time": 4.8,
+          "metadata": {
+            "width": 1920,
+            "height": 1080,
+            "zoomScale": 1,
+            "browserGpuMode": "auto",
+            "warnings": [],
+            "partial": false
+          },
+          "createdAt": 1793135441630,
+          "contentHash": "75ebd0ae72c590716b6f41ad3a15021eaf4f3156b9154b2c91079372db2fffb3",
+          "revision": "ba6fc885-5c12-4255-852e-9cc6fa61af98",
+          "inputFingerprint": "3e55c009c1b92afb7ab7b1121e28699362f80fd9c545ddf08d8284170e442bd6",
+          "inputScope": "local-project-files",
+          "attribution": "recorded-revision",
+          "status": "cleaned",
+          "cleanedAfterRender": "539ae175-ed9c-4e72-aad9-b3f4eea8f921"
+        },
+        {
+          "scope": "full",
+          "id": "90fceb79-54df-414f-b0c3-4d82ac5f0182-3",
+          "time": 6.8,
+          "metadata": {
+            "width": 1920,
+            "height": 1080,
+            "zoomScale": 1,
+            "browserGpuMode": "auto",
+            "warnings": [],
+            "partial": false
+          },
+          "createdAt": 1793135441630,
+          "contentHash": "fa9c8ed111c9081c93206e00acbbf1ba6a41c6a273f5f034703881ae74c83d56",
+          "revision": "ba6fc885-5c12-4255-852e-9cc6fa61af98",
+          "inputFingerprint": "3e55c009c1b92afb7ab7b1121e28699362f80fd9c545ddf08d8284170e442bd6",
+          "inputScope": "local-project-files",
+          "attribution": "recorded-revision",
+          "status": "cleaned",
+          "cleanedAfterRender": "539ae175-ed9c-4e72-aad9-b3f4eea8f921"
+        },
+        {
+          "scope": "full",
+          "id": "90fceb79-54df-414f-b0c3-4d82ac5f0182-4",
+          "time": 7.76,
+          "metadata": {
+            "width": 1920,
+            "height": 1080,
+            "zoomScale": 1,
+            "browserGpuMode": "auto",
+            "warnings": [],
+            "partial": false
+          },
+          "createdAt": 1793135441630,
+          "contentHash": "4af8e3c9afe32f33691ec192c1df8af29ee345ac08c03fe943b1ebb12a08aab8",
+          "revision": "ba6fc885-5c12-4255-852e-9cc6fa61af98",
+          "inputFingerprint": "3e55c009c1b92afb7ab7b1121e28699362f80fd9c545ddf08d8284170e442bd6",
+          "inputScope": "local-project-files",
+          "attribution": "recorded-revision",
+          "status": "cleaned",
+          "cleanedAfterRender": "539ae175-ed9c-4e72-aad9-b3f4eea8f921"
+        }
+      ],
+      "6e827c3a-29ac-4bfc-a893-0ba806c176c0": [
+        {
+          "scope": "full",
+          "id": "767c144e-7a51-4ee7-b8fe-1fd1d63d014d-0",
+          "time": 4.7,
+          "metadata": {
+            "width": 1920,
+            "height": 1080,
+            "zoomScale": 1,
+            "browserGpuMode": "auto",
+            "warnings": [],
+            "partial": false
+          },
+          "createdAt": 1793135647669,
+          "contentHash": "a48bdf7dbe7fc69e220050e88ee15869419dbebb83637ce2d72d89f1ae7b0c5b",
+          "revision": "6e827c3a-29ac-4bfc-a893-0ba806c176c0",
+          "inputFingerprint": "4853f9cd3c340f06e7f423068356ce884cbbcfa7eab09ae391f46058d28f7f6d",
+          "inputScope": "local-project-files",
+          "attribution": "recorded-revision",
+          "status": "cleaned",
+          "cleanedAfterRender": "e36f002d-ab9b-4c1e-a72d-1afc80f63276"
+        },
+        {
+          "scope": "full",
+          "id": "767c144e-7a51-4ee7-b8fe-1fd1d63d014d-1",
+          "time": 5.3,
+          "metadata": {
+            "width": 1920,
+            "height": 1080,
+            "zoomScale": 1,
+            "browserGpuMode": "auto",
+            "warnings": [],
+            "partial": false
+          },
+          "createdAt": 1793135647670,
+          "contentHash": "0962456cc2ad50b202e6bcbc2e917ebdb30b7c782d8041adaf28ae0b509ee429",
+          "revision": "6e827c3a-29ac-4bfc-a893-0ba806c176c0",
+          "inputFingerprint": "4853f9cd3c340f06e7f423068356ce884cbbcfa7eab09ae391f46058d28f7f6d",
+          "inputScope": "local-project-files",
+          "attribution": "recorded-revision",
+          "status": "cleaned",
+          "cleanedAfterRender": "e36f002d-ab9b-4c1e-a72d-1afc80f63276"
+        },
+        {
+          "scope": "full",
+          "id": "767c144e-7a51-4ee7-b8fe-1fd1d63d014d-2",
+          "time": 6.8,
+          "metadata": {
+            "width": 1920,
+            "height": 1080,
+            "zoomScale": 1,
+            "browserGpuMode": "auto",
+            "warnings": [],
+            "partial": false
+          },
+          "createdAt": 1793135647670,
+          "contentHash": "0f03aab30f4570a227d07a2ebb7c8d474a24f6b3271c1e7540ad9950ab3aa990",
+          "revision": "6e827c3a-29ac-4bfc-a893-0ba806c176c0",
+          "inputFingerprint": "4853f9cd3c340f06e7f423068356ce884cbbcfa7eab09ae391f46058d28f7f6d",
+          "inputScope": "local-project-files",
+          "attribution": "recorded-revision",
+          "status": "cleaned",
+          "cleanedAfterRender": "e36f002d-ab9b-4c1e-a72d-1afc80f63276"
+        },
+        {
+          "scope": "full",
+          "id": "767c144e-7a51-4ee7-b8fe-1fd1d63d014d-3",
+          "time": 7.76,
+          "metadata": {
+            "width": 1920,
+            "height": 1080,
+            "zoomScale": 1,
+            "browserGpuMode": "auto",
+            "warnings": [],
+            "partial": false
+          },
+          "createdAt": 1793135647670,
+          "contentHash": "c4b409bf1a26bbf4e1b8ba9fe95346aaf88ae7d09f3d4383bff2570d4605b72b",
+          "revision": "6e827c3a-29ac-4bfc-a893-0ba806c176c0",
+          "inputFingerprint": "4853f9cd3c340f06e7f423068356ce884cbbcfa7eab09ae391f46058d28f7f6d",
+          "inputScope": "local-project-files",
+          "attribution": "recorded-revision",
+          "status": "cleaned",
+          "cleanedAfterRender": "e36f002d-ab9b-4c1e-a72d-1afc80f63276"
+        }
+      ],
+      "c1e0c3aa-a4b0-45a6-bbcf-af4aa32e3013": [
+        {
+          "scope": "full",
+          "id": "047fca65-dda2-4767-845e-0e57a0340c40-0",
+          "image": "/Users/mac/GitHubLocal/RankingNW/Merry/christmas-ranking-trailer/.hyperframes/artifacts/snapshots/45efbd75-90ce-463d-9914-ae2c0d9052cf/frame-00-at-4.7s.png",
+          "time": 4.7,
+          "metadata": {
+            "width": 1920,
+            "height": 1080,
+            "zoomScale": 1,
+            "browserGpuMode": "auto",
+            "warnings": [],
+            "partial": false
+          },
+          "createdAt": 1793135679903,
+          "contentHash": "690de48f731c0743895cdb3360d9a093de05e999b6908b237a6bb4628fef92d6",
+          "revision": "c1e0c3aa-a4b0-45a6-bbcf-af4aa32e3013",
+          "inputFingerprint": "7aa897d417b07dc1a80320770a0cf334d01a931654b09415934547580ba68150",
+          "inputScope": "local-project-files",
+          "attribution": "recorded-revision"
+        },
+        {
+          "scope": "full",
+          "id": "047fca65-dda2-4767-845e-0e57a0340c40-1",
+          "image": "/Users/mac/GitHubLocal/RankingNW/Merry/christmas-ranking-trailer/.hyperframes/artifacts/snapshots/45efbd75-90ce-463d-9914-ae2c0d9052cf/frame-01-at-5.3s.png",
+          "time": 5.3,
+          "metadata": {
+            "width": 1920,
+            "height": 1080,
+            "zoomScale": 1,
+            "browserGpuMode": "auto",
+            "warnings": [],
+            "partial": false
+          },
+          "createdAt": 1793135679903,
+          "contentHash": "bb5271de1f70b92b78f340b4a4c85fee7ffa6b63c8326a6e816eb84ede68d369",
+          "revision": "c1e0c3aa-a4b0-45a6-bbcf-af4aa32e3013",
+          "inputFingerprint": "7aa897d417b07dc1a80320770a0cf334d01a931654b09415934547580ba68150",
+          "inputScope": "local-project-files",
+          "attribution": "recorded-revision"
+        },
+        {
+          "scope": "full",
+          "id": "047fca65-dda2-4767-845e-0e57a0340c40-2",
+          "image": "/Users/mac/GitHubLocal/RankingNW/Merry/christmas-ranking-trailer/.hyperframes/artifacts/snapshots/45efbd75-90ce-463d-9914-ae2c0d9052cf/frame-02-at-6.8s.png",
+          "time": 6.8,
+          "metadata": {
+            "width": 1920,
+            "height": 1080,
+            "zoomScale": 1,
+            "browserGpuMode": "auto",
+            "warnings": [],
+            "partial": false
+          },
+          "createdAt": 1793135679903,
+          "contentHash": "5a170786c24e8424dc0ab6bac043a47d4d3c07ac30767aeb9a03b6be2cab59ba",
+          "revision": "c1e0c3aa-a4b0-45a6-bbcf-af4aa32e3013",
+          "inputFingerprint": "7aa897d417b07dc1a80320770a0cf334d01a931654b09415934547580ba68150",
+          "inputScope": "local-project-files",
+          "attribution": "recorded-revision"
+        },
+        {
+          "scope": "full",
+          "id": "047fca65-dda2-4767-845e-0e57a0340c40-3",
+          "image": "/Users/mac/GitHubLocal/RankingNW/Merry/christmas-ranking-trailer/.hyperframes/artifacts/snapshots/45efbd75-90ce-463d-9914-ae2c0d9052cf/frame-03-at-7.76s.png",
+          "time": 7.76,
+          "metadata": {
+            "width": 1920,
+            "height": 1080,
+            "zoomScale": 1,
+            "browserGpuMode": "auto",
+            "warnings": [],
+            "partial": false
+          },
+          "createdAt": 1793135679903,
+          "contentHash": "27e247592c847fc5c10c172dd96764778fd8178ec958fec837484280a677de37",
+          "revision": "c1e0c3aa-a4b0-45a6-bbcf-af4aa32e3013",
+          "inputFingerprint": "7aa897d417b07dc1a80320770a0cf334d01a931654b09415934547580ba68150",
+          "inputScope": "local-project-files",
+          "attribution": "recorded-revision"
+        }
+      ],
+      "c9223f7f-82c6-4aba-9b4c-facb128bad73": [
+        {
+          "scope": "full",
+          "id": "b054e583-e555-4f16-b577-f806847e5834-0",
+          "image": "/Users/mac/GitHubLocal/RankingNW/Merry/christmas-ranking-trailer/.hyperframes/artifacts/snapshots/174fc489-510b-42bf-8b31-e0033e5c2ec2/frame-00-at-0s.png",
+          "time": 0,
+          "metadata": {
+            "width": 1920,
+            "height": 1080,
+            "zoomScale": 1,
+            "browserGpuMode": "auto",
+            "warnings": [],
+            "partial": false
+          },
+          "createdAt": 1793136230836,
+          "contentHash": "7acad32eb8718392bb08c8d102c7a2520b4429c8a9be36951a6892ef24aad1af",
+          "revision": "c9223f7f-82c6-4aba-9b4c-facb128bad73",
+          "inputFingerprint": "997a9f80f8eb533bac35cc0aaaa1273c23dadcc37c21a7c2f46deba2f885d5c1",
+          "inputScope": "local-project-files",
+          "attribution": "recorded-revision"
+        },
+        {
+          "scope": "full",
+          "id": "b054e583-e555-4f16-b577-f806847e5834-1",
+          "image": "/Users/mac/GitHubLocal/RankingNW/Merry/christmas-ranking-trailer/.hyperframes/artifacts/snapshots/174fc489-510b-42bf-8b31-e0033e5c2ec2/frame-01-at-0.6s.png",
+          "time": 0.6,
+          "metadata": {
+            "width": 1920,
+            "height": 1080,
+            "zoomScale": 1,
+            "browserGpuMode": "auto",
+            "warnings": [],
+            "partial": false
+          },
+          "createdAt": 1793136230836,
+          "contentHash": "9f8a24cf413a1de52461c92f21331cf1e433088b7c5a5ff9074f21302dbde78b",
+          "revision": "c9223f7f-82c6-4aba-9b4c-facb128bad73",
+          "inputFingerprint": "997a9f80f8eb533bac35cc0aaaa1273c23dadcc37c21a7c2f46deba2f885d5c1",
+          "inputScope": "local-project-files",
+          "attribution": "recorded-revision"
+        },
+        {
+          "scope": "full",
+          "id": "b054e583-e555-4f16-b577-f806847e5834-2",
+          "image": "/Users/mac/GitHubLocal/RankingNW/Merry/christmas-ranking-trailer/.hyperframes/artifacts/snapshots/174fc489-510b-42bf-8b31-e0033e5c2ec2/frame-02-at-1.2s.png",
+          "time": 1.2,
+          "metadata": {
+            "width": 1920,
+            "height": 1080,
+            "zoomScale": 1,
+            "browserGpuMode": "auto",
+            "warnings": [],
+            "partial": false
+          },
+          "createdAt": 1793136230836,
+          "contentHash": "caa9b4d75f5949dd16c1153834b97349ee7597480d8d5dd1b2127958396b6789",
+          "revision": "c9223f7f-82c6-4aba-9b4c-facb128bad73",
+          "inputFingerprint": "997a9f80f8eb533bac35cc0aaaa1273c23dadcc37c21a7c2f46deba2f885d5c1",
+          "inputScope": "local-project-files",
+          "attribution": "recorded-revision"
+        },
+        {
+          "scope": "full",
+          "id": "b054e583-e555-4f16-b577-f806847e5834-3",
+          "image": "/Users/mac/GitHubLocal/RankingNW/Merry/christmas-ranking-trailer/.hyperframes/artifacts/snapshots/174fc489-510b-42bf-8b31-e0033e5c2ec2/frame-03-at-2s.png",
+          "time": 2,
+          "metadata": {
+            "width": 1920,
+            "height": 1080,
+            "zoomScale": 1,
+            "browserGpuMode": "auto",
+            "warnings": [],
+            "partial": false
+          },
+          "createdAt": 1793136230836,
+          "contentHash": "1672220de12fdab343061a7ac23095dcd666a07a5e9dd3cf7a299da248685c81",
+          "revision": "c9223f7f-82c6-4aba-9b4c-facb128bad73",
+          "inputFingerprint": "997a9f80f8eb533bac35cc0aaaa1273c23dadcc37c21a7c2f46deba2f885d5c1",
+          "inputScope": "local-project-files",
+          "attribution": "recorded-revision"
+        },
+        {
+          "scope": "full",
+          "id": "b054e583-e555-4f16-b577-f806847e5834-4",
+          "image": "/Users/mac/GitHubLocal/RankingNW/Merry/christmas-ranking-trailer/.hyperframes/artifacts/snapshots/174fc489-510b-42bf-8b31-e0033e5c2ec2/frame-04-at-6.8s.png",
+          "time": 6.8,
+          "metadata": {
+            "width": 1920,
+            "height": 1080,
+            "zoomScale": 1,
+            "browserGpuMode": "auto",
+            "warnings": [],
+            "partial": false
+          },
+          "createdAt": 1793136230836,
+          "contentHash": "b9bbf4699ba1aeb3647915d90cbf7087cdf9231f5af3b31344f5d1afb7827bb3",
+          "revision": "c9223f7f-82c6-4aba-9b4c-facb128bad73",
+          "inputFingerprint": "997a9f80f8eb533bac35cc0aaaa1273c23dadcc37c21a7c2f46deba2f885d5c1",
+          "inputScope": "local-project-files",
+          "attribution": "recorded-revision"
+        },
+        {
+          "scope": "full",
+          "id": "b054e583-e555-4f16-b577-f806847e5834-5",
+          "image": "/Users/mac/GitHubLocal/RankingNW/Merry/christmas-ranking-trailer/.hyperframes/artifacts/snapshots/174fc489-510b-42bf-8b31-e0033e5c2ec2/frame-05-at-7.76s.png",
+          "time": 7.76,
+          "metadata": {
+            "width": 1920,
+            "height": 1080,
+            "zoomScale": 1,
+            "browserGpuMode": "auto",
+            "warnings": [],
+            "partial": false
+          },
+          "createdAt": 1793136230836,
+          "contentHash": "d2e5369bb87faaaa9d1f4b09b41c4b4667bef60cd9827ddc24d1aeb036d66031",
+          "revision": "c9223f7f-82c6-4aba-9b4c-facb128bad73",
+          "inputFingerprint": "997a9f80f8eb533bac35cc0aaaa1273c23dadcc37c21a7c2f46deba2f885d5c1",
+          "inputScope": "local-project-files",
+          "attribution": "recorded-revision"
+        }
+      ]
+    },
+    "unversioned": [
+      {
+        "id": "2e28366f-4300-4981-adf3-74e9bd262d78-0",
+        "scope": "full",
+        "image": "/Users/mac/GitHubLocal/RankingNW/Merry/christmas-ranking-trailer/.hyperframes/artifacts/snapshots/e11c588d-a6b7-4faf-896d-c7a3312908e2/frame-00-at-0.4s.png",
+        "time": 0.444,
+        "metadata": {
+          "checkId": "2e28366f-4300-4981-adf3-74e9bd262d78",
+          "width": 1920,
+          "height": 1080
+        },
+        "createdAt": 1793135386905,
+        "contentHash": "b95bcf7938f094e1ddbf7f9e7744784fb81d10036cf03689652cd9e3241b700b",
+        "revision": null,
+        "inputFingerprint": "3e6797cd813f673afd83c2d9af1181f9ddaaa068003337775952e5f5cd161977",
+        "inputScope": "local-project-files",
+        "attribution": "unversioned"
+      },
+      {
+        "id": "2e28366f-4300-4981-adf3-74e9bd262d78-1",
+        "scope": "full",
+        "image": "/Users/mac/GitHubLocal/RankingNW/Merry/christmas-ranking-trailer/.hyperframes/artifacts/snapshots/e11c588d-a6b7-4faf-896d-c7a3312908e2/frame-01-at-2.2s.png",
+        "time": 2.222,
+        "metadata": {
+          "checkId": "2e28366f-4300-4981-adf3-74e9bd262d78",
+          "width": 1920,
+          "height": 1080
+        },
+        "createdAt": 1793135386905,
+        "contentHash": "9be173ecd8cf57ef2660bf2d5deb205fab8a3f0ac61be4350d88cbaaa92b1fbb",
+        "revision": null,
+        "inputFingerprint": "3e6797cd813f673afd83c2d9af1181f9ddaaa068003337775952e5f5cd161977",
+        "inputScope": "local-project-files",
+        "attribution": "unversioned"
+      },
+      {
+        "id": "2e28366f-4300-4981-adf3-74e9bd262d78-2",
+        "scope": "full",
+        "image": "/Users/mac/GitHubLocal/RankingNW/Merry/christmas-ranking-trailer/.hyperframes/artifacts/snapshots/e11c588d-a6b7-4faf-896d-c7a3312908e2/frame-02-at-4.0s.png",
+        "time": 4,
+        "metadata": {
+          "checkId": "2e28366f-4300-4981-adf3-74e9bd262d78",
+          "width": 1920,
+          "height": 1080
+        },
+        "createdAt": 1793135386905,
+        "contentHash": "b32827b2a67f8ff4b3bc2de60e18590c7f96529a36b29511d3f42da6e8804d20",
+        "revision": null,
+        "inputFingerprint": "3e6797cd813f673afd83c2d9af1181f9ddaaa068003337775952e5f5cd161977",
+        "inputScope": "local-project-files",
+        "attribution": "unversioned"
+      },
+      {
+        "id": "2e28366f-4300-4981-adf3-74e9bd262d78-3",
+        "scope": "full",
+        "image": "/Users/mac/GitHubLocal/RankingNW/Merry/christmas-ranking-trailer/.hyperframes/artifacts/snapshots/e11c588d-a6b7-4faf-896d-c7a3312908e2/frame-03-at-5.8s.png",
+        "time": 5.778,
+        "metadata": {
+          "checkId": "2e28366f-4300-4981-adf3-74e9bd262d78",
+          "width": 1920,
+          "height": 1080
+        },
+        "createdAt": 1793135386905,
+        "contentHash": "4f1549bfca71c8181d06401709c14b131fb918c59c99017de16d811135ac2bbf",
+        "revision": null,
+        "inputFingerprint": "3e6797cd813f673afd83c2d9af1181f9ddaaa068003337775952e5f5cd161977",
+        "inputScope": "local-project-files",
+        "attribution": "unversioned"
+      },
+      {
+        "id": "2e28366f-4300-4981-adf3-74e9bd262d78-4",
+        "scope": "full",
+        "image": "/Users/mac/GitHubLocal/RankingNW/Merry/christmas-ranking-trailer/.hyperframes/artifacts/snapshots/e11c588d-a6b7-4faf-896d-c7a3312908e2/frame-04-at-7.6s.png",
+        "time": 7.556,
+        "metadata": {
+          "checkId": "2e28366f-4300-4981-adf3-74e9bd262d78",
+          "width": 1920,
+          "height": 1080
+        },
+        "createdAt": 1793135386905,
+        "contentHash": "2ade5e8bafd563e9d98409755cede435a4e2e426fac4ee63e7a4eeb73f6555c5",
+        "revision": null,
+        "inputFingerprint": "3e6797cd813f673afd83c2d9af1181f9ddaaa068003337775952e5f5cd161977",
+        "inputScope": "local-project-files",
+        "attribution": "unversioned"
+      }
+    ]
+  },
+  "renders": {
+    "latest": {
+      "id": "539ae175-ed9c-4e72-aad9-b3f4eea8f921",
+      "completedAt": 1793136260017,
+      "output": "/Users/mac/GitHubLocal/RankingNW/Merry/merry-christmas-ranking-show-trailer.mp4",
+      "status": "completed",
+      "revision": "c9223f7f-82c6-4aba-9b4c-facb128bad73"
+    },
+    "retainedRevisions": [
+      "c9223f7f-82c6-4aba-9b4c-facb128bad73",
+      "c1e0c3aa-a4b0-45a6-bbcf-af4aa32e3013"
+    ]
+  },
+  "pendingArtifactCleanup": []
+}

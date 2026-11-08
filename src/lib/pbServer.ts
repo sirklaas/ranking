@@ -1,11 +1,12 @@
 import PocketBase from 'pocketbase';
+import { resolveConfiguredPocketBaseUrl } from './pocketbaseUrl.mjs';
 import { authenticatePocketBaseAdmin } from './pbAdminAuth';
 
 let serverPb: PocketBase | null = null;
 
 export function resolveServerPocketBaseUrl(): string {
-  const envUrl = process.env.NEXT_PUBLIC_POCKETBASE_URL || process.env.NEXT_PUBLIC_PB_URL;
-  if (envUrl && !envUrl.includes('pinkmilk.pockethost.io')) {
+  const envUrl = resolveConfiguredPocketBaseUrl(process.env.NEXT_PUBLIC_PB_URL, process.env.NEXT_PUBLIC_POCKETBASE_URL);
+  if (envUrl) {
     return envUrl;
   }
   return 'https://pb.pinkmilk.eu';

@@ -1,5 +1,6 @@
 import { Top10State, Top10Phase, Top10Vote, Top10Result, Top10QuestionState } from './types';
 import { rankingService } from '@/lib/pocketbase';
+import { broadcastSessionPatch } from '@/lib/localDisplaySync';
 
 const createEmptyQuestion = (questionIndex: number): Top10QuestionState => ({
     questionIndex,
@@ -16,6 +17,7 @@ export const getInitialState = (allPlayerNames: string[] = []): Top10State => ({
 
 // Persist state to PocketBase
 export const persistState = async (sessionId: string, state: Top10State): Promise<void> => {
+    broadcastSessionPatch(sessionId, { top10_state: JSON.stringify(state) });
     await rankingService.updateSession(sessionId, {
         top10_state: JSON.stringify(state),
     });
@@ -153,12 +155,23 @@ export const showResults = async (
     sessionId: string,
     currentState: Top10State
 ): Promise<Top10State> => {
-    const results = computeResults(currentState?.currentQuestion?.votes || []);
+    let freshState = currentState;
+    try {
+        const session = await rankingService.getSessionById(sessionId) as Record<string, unknown>;
+        if (session?.top10_state) {
+            const parsed = typeof session.top10_state === 'string' ? JSON.parse(session.top10_state as string) : session.top10_state as Top10State;
+            if (parsed) freshState = parsed;
+        }
+    } catch (e) {
+        console.warn('[Top10] Could not fetch fresh state before showResults, using local:', e);
+    }
+
+    const results = computeResults(freshState?.currentQuestion?.votes || []);
 
     const newState: Top10State = {
-        ...currentState,
+        ...freshState,
         currentQuestion: {
-            ...currentState.currentQuestion,
+            ...freshState.currentQuestion,
             phase: 'results',
             results,
         },

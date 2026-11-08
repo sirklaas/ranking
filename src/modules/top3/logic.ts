@@ -1,5 +1,6 @@
 import { Top3State, Top3Phase, Top3Vote, Top3Result, Top3QuestionState } from './types';
 import { rankingService } from '@/lib/pocketbase';
+import { broadcastSessionPatch } from '@/lib/localDisplaySync';
 
 const createEmptyQuestion = (questionIndex: number, phase: Top3Phase = 'voting'): Top3QuestionState => ({
   questionIndex,
@@ -16,6 +17,7 @@ export const getInitialState = (allPlayerNames: string[] = []): Top3State => ({
 
 // Persist state to PocketBase
 export const persistState = async (sessionId: string, state: Top3State): Promise<void> => {
+  broadcastSessionPatch(sessionId, { top3_state: JSON.stringify(state) });
   await rankingService.updateSession(sessionId, {
     top3_state: JSON.stringify(state),
   });

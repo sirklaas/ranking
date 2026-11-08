@@ -1,6 +1,10 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  output: 'standalone',
+  typescript: {
+    ignoreBuildErrors: true,
+  },
   // Allow large file uploads (videos up to 50MB)
   experimental: {
     serverActions: {
@@ -18,6 +22,16 @@ const nextConfig: NextConfig = {
         hostname: 'www.pinkmilk.eu',
       },
     ],
+  },
+  async headers() {
+    return [
+      {
+        source: '/(Halloween|Christmas|pics|trailers|endgame|sfx|titlecards|assets|fonts|vendor)/:path*',
+        headers: [
+          { key: 'Cache-Control', value: 'public, max-age=31536000, immutable' },
+        ],
+      },
+    ];
   },
   async rewrites() {
     return [

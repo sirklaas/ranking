@@ -2,7 +2,7 @@
 
 import React, { useState, useRef } from 'react';
 import Link from 'next/link';
-import SpookyTrailerTitle from '@/components/common/SpookyTrailerTitle';
+import { ShowTrailerTitle } from '@/show/branding';
 import { DEFAULT_POSITIVE_TRAITS, DEFAULT_NEGATIVE_TRAITS } from '@/modules/krakende-karakters/defaults';
 import { ENDGAME_HALLOWEEN_CARDS, ENDGAME_STANDARD_CARDS, EndgameCard } from '@/modules/fases/De Finale/20-01/endgameData';
 import CodedEndgameReveal from '@/components/endgame/CodedEndgameReveal';
@@ -161,7 +161,7 @@ export default function CreepyPreviewPage() {
               <video
                 key={playKey}
                 ref={videoRef}
-                src="/pics/HalloweenTrailer/trailercreepy.m4v"
+                src="/Halloween/Video/trailercreepy.m4v"
                 className="w-full h-full object-cover"
                 autoPlay
                 playsInline
@@ -170,7 +170,7 @@ export default function CreepyPreviewPage() {
               />
 
               {/* Injected Spooky Title Overlay with dynamic delay and font choice */}
-              <SpookyTrailerTitle
+              <ShowTrailerTitle
                 key={`title-${activeFase}-${playKey}-${delaySec}-${fontChoice}`}
                 faseKey={activeFase}
                 delayMs={Math.round(delaySec * 1000)}

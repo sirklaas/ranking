@@ -3,7 +3,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import Image from 'next/image';
 import type { FaseCommonProps } from '@/types/fases';
 import TrailerTitleCard from '@/components/common/TrailerTitleCard';
-import CreepyRankingLogo from '@/components/common/CreepyRankingLogo';
+import { ShowLogo } from '@/show/branding';
 
 // Exact video durations on Display (in ms) so phone does not reveal stelling until video completes
 const ZITTEN_DURATIONS: Record<string, number> = {
@@ -159,7 +159,7 @@ const PlayerView: React.FC<FaseCommonProps> = ({ faseKey, sessionId, playerInfo,
           minHeight: '105px',
         }}
       >
-        <CreepyRankingLogo />
+        <ShowLogo />
       </div>
 
       {/* Heading - strictly two lines, revealed only after display video is finished */}

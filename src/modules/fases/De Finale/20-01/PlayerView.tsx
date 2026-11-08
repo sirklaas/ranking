@@ -2,7 +2,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import type { FaseCommonProps } from '@/types/fases';
 import { ENDGAME_CARDS, EndgameState, DEFAULT_ENDGAME_STATE } from './endgameData';
-import CreepyRankingLogo from '@/components/common/CreepyRankingLogo';
+import { ShowLogo } from '@/show/branding';
 import TrailerTitleCard from '@/components/common/TrailerTitleCard';
 
 const STORAGE_KEY = 'ranking_endgame_state';
@@ -131,17 +131,17 @@ const PlayerView: React.FC<FaseCommonProps> = ({
           />
           <div className="absolute inset-0 bg-black/20" />
           <div className="relative z-10 w-full">
-            <CreepyRankingLogo />
+            <ShowLogo />
           </div>
         </div>
 
         <div className="flex-1 w-full max-w-sm mx-auto px-4 py-8 flex flex-col items-center justify-center text-center z-10 animate-fadeIn">
-          <div className="w-20 h-20 rounded-full bg-gradient-to-tr from-orange-500 to-amber-400 flex items-center justify-center text-4xl shadow-[0_0_35px_rgba(249,115,22,0.6)] mb-4">
+          <div className="w-20 h-20 rounded-full bg-gradient-to-tr from-orange-500 to-amber-400 flex items-center justify-center text-4xl shadow-[0_0_35px_rgba(var(--show-highlight-rgb),0.6)] mb-4">
             🏆
           </div>
           <h2
             className="text-white text-3xl font-bold uppercase tracking-wider mb-2"
-            style={{ fontFamily: '"BrewHouse-Aged", "BrewHouse", sans-serif' }}
+            style={{ fontFamily: 'var(--show-font-display)' }}
           >
             Bedankt voor het spelen!
           </h2>
@@ -211,14 +211,14 @@ const PlayerView: React.FC<FaseCommonProps> = ({
           />
           <div className="absolute inset-0 bg-black/20" />
           <div className="relative z-10 w-full">
-            <CreepyRankingLogo />
+            <ShowLogo />
           </div>
         </div>
 
         {/* Card Content Container - ONLY THE CARD IMAGE, NO HEADING, NO INFO, SMOOTH FADE IN */}
         <div className="flex-1 w-full max-w-sm mx-auto px-6 py-6 flex items-center justify-center text-center z-10">
           <div
-            className="relative rounded-2xl overflow-hidden border-2 border-orange-500/80 shadow-[0_0_40px_rgba(255,117,24,0.45)] w-full max-w-[290px] aspect-square animate-card-fade-in"
+            className="relative rounded-2xl overflow-hidden border-2 border-orange-500/80 shadow-[0_0_40px_rgba(var(--show-glow-rgb),0.45)] w-full max-w-[290px] aspect-square animate-card-fade-in"
             style={{
               background: 'rgba(20, 15, 30, 0.95)',
               backdropFilter: 'blur(10px)'

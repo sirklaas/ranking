@@ -1,0 +1,6 @@
+node_modules
+.next
+.git
+_archive
+*.log
+.DS_Store
