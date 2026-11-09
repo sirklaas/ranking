@@ -1129,6 +1129,15 @@ export default function PresenterPage() {
             {/* Right side navigation links */}
             <div className="flex items-center gap-2.5">
               <a
+                href="/pre-presenter"
+                target="_blank"
+                rel="noreferrer"
+                title="Kies Halloween, Standaard of Kerst"
+                className="bg-[#ff2d86] hover:brightness-110 text-white px-3 py-1 rounded font-bold shadow text-xs md:text-sm transition-all active:scale-95"
+              >
+                🎭 Kies Show
+              </a>
+              <a
                 href="/test-phones"
                 target="_blank"
                 rel="noreferrer"
