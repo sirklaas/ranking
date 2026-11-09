@@ -1,6 +1,8 @@
 import { KrakendeTrait } from './types';
+import type { ShowVariantId } from '@/show/variants';
 
-export const DEFAULT_POSITIVE_TRAITS: KrakendeTrait[] = [
+// ── Halloween (Creepy Ranking) ──
+export const HALLOWEEN_POSITIVE_TRAITS: KrakendeTrait[] = [
   { id: 'p01', nl: 'Spookachtig sprankelend', en: 'Spookily Sparkling', line1: 'Spookachtig', line2: 'sprankelend' },
   { id: 'p02', nl: 'Griezelig grappig', en: 'Creepily Funny', line1: 'Griezelig', line2: 'grappig' },
   { id: 'p03', nl: 'Monsterlijk moedig', en: 'Monstrously Brave', line1: 'Monsterlijk', line2: 'moedig' },
@@ -27,7 +29,7 @@ export const DEFAULT_POSITIVE_TRAITS: KrakendeTrait[] = [
   { id: 'p24', nl: 'Onheilspellend optimistisch', en: 'Ominously Optimistic', line1: 'Onheilspellend', line2: 'optimistisch' },
 ];
 
-export const DEFAULT_NEGATIVE_TRAITS: KrakendeTrait[] = [
+export const HALLOWEEN_NEGATIVE_TRAITS: KrakendeTrait[] = [
   { id: 'n01', nl: 'Spookachtig stil', en: 'Spookily Quiet', line1: 'Spookachtig', line2: 'stil' },
   { id: 'n02', nl: 'Griezelig gierig', en: 'Creepily Stingy', line1: 'Griezelig', line2: 'gierig' },
   { id: 'n03', nl: 'Monsterlijk mopperig', en: 'Monstrously Grumpy', line1: 'Monsterlijk', line2: 'mopperig' },
@@ -53,3 +55,126 @@ export const DEFAULT_NEGATIVE_TRAITS: KrakendeTrait[] = [
   { id: 'n23', nl: 'Sluty sexverslaafd', en: 'Slutty Sex-Addicted', line1: 'Sluty', line2: 'sexverslaafd' },
   { id: 'n24', nl: 'Spookhuisachtig smerig', en: 'Haunted House Filthy', line1: 'Spookhuisachtig', line2: 'smerig' },
 ];
+
+// ── RankingNW Standaard (restored from ae40be4) ──
+export const STANDARD_POSITIVE_TRAITS: KrakendeTrait[] = [
+  { id: 'p01', nl: 'Weloverwogen Kieskeurig', en: 'Thoughtfully Selective', line1: 'Weloverwogen', line2: 'Kieskeurig' },
+  { id: 'p02', nl: 'Lekker Lang Luisterend Oor', en: 'Great Listener', line1: 'Lekker Lang', line2: 'Luisterend Oor' },
+  { id: 'p03', nl: 'Magnetisch Charismatisch', en: 'Magnetically Charismatic', line1: 'Magnetisch', line2: 'Charismatisch' },
+  { id: 'p04', nl: 'Onstuitbaar Sportief', en: 'Unstoppably Sporty', line1: 'Onstuitbaar', line2: 'Sportief' },
+  { id: 'p05', nl: 'Betonhard Besluitvaardig', en: 'Rock-Solid Decisive', line1: 'Betonhard', line2: 'Besluitvaardig' },
+  { id: 'p06', nl: 'Krankzinnig Creatief', en: 'Insanely Creative', line1: 'Krankzinnig', line2: 'Creatief' },
+  { id: 'p07', nl: 'Zeer Zelfverzekerd', en: 'Supremely Confident', line1: 'Zeer', line2: 'Zelfverzekerd' },
+  { id: 'p08', nl: 'Geweldig Geduldig', en: 'Amazingly Patient', line1: 'Geweldig', line2: 'Geduldig' },
+  { id: 'p09', nl: 'Lekker ding', en: 'Total Hottie', line1: 'Lekker', line2: 'ding' },
+  { id: 'p10', nl: 'Fantastisch Feestbeest', en: 'Fantastic Party Animal', line1: 'Fantastisch', line2: 'Feestbeest' },
+  { id: 'p11', nl: 'Pietje Perfectionist', en: 'Little Mr/Ms Perfect', line1: 'Pietje', line2: 'Perfectionist' },
+  { id: 'p12', nl: 'Niet te houden Spontaan', en: 'Unstoppably Spontaneous', line1: 'Niet te houden', line2: 'Spontaan' },
+  { id: 'p13', nl: 'Grappen-maker', en: 'Joker', line1: 'Grappen-maker', line2: '' },
+  { id: 'p14', nl: 'Behoorlijk Betrouwbaar', en: 'Seriously Reliable', line1: 'Behoorlijk', line2: 'Betrouwbaar' },
+  { id: 'p15', nl: 'Verassend Inventief', en: 'Surprisingly Inventive', line1: 'Verassend', line2: 'Inventief' },
+  { id: 'p16', nl: 'Cool en Kalm', en: 'Cool and Calm', line1: 'Cool en', line2: 'Kalm' },
+  { id: 'p17', nl: 'Super Stressbestendig', en: 'Super Stress-Proof', line1: 'Super', line2: 'Stressbestendig' },
+  { id: 'p18', nl: 'Lekker Enthousiast', en: 'Wonderfully Enthusiastic', line1: 'Lekker', line2: 'Enthousiast' },
+  { id: 'p19', nl: 'Sexueel Actief', en: 'Sexually Active', line1: 'Sexueel Actief', line2: '' },
+  { id: 'p20', nl: 'Altijd Ambitieus', en: 'Always Ambitious', line1: 'Altijd', line2: 'Ambitieus' },
+  { id: 'p21', nl: 'Hyper Nauwkeurig', en: 'Hyper Precise', line1: 'Hyper', line2: 'Nauwkeurig' },
+  { id: 'p22', nl: 'Zeldzaam Zorgzaam', en: 'Rarely Caring', line1: 'Zeldzaam', line2: 'Zorgzaam' },
+  { id: 'p23', nl: 'O Zo Lief', en: 'Oh So Sweet', line1: 'O Zo', line2: 'Lief' },
+  { id: 'p24', nl: 'Dijk van een Doorzetter', en: 'Incredible Perseverer', line1: 'Dijk van een', line2: 'Doorzetter' },
+];
+
+export const STANDARD_NEGATIVE_TRAITS: KrakendeTrait[] = [
+  { id: 'n01', nl: 'Absurd Bizar', en: 'Absurdly Bizarre', line1: 'Absurd', line2: 'Bizar' },
+  { id: 'n02', nl: 'Rampzalig Onhandig', en: 'Disastrously Clumsy', line1: 'Rampzalig', line2: 'Onhandig' },
+  { id: 'n03', nl: 'Onbedaarlijk Hysterisch', en: 'Uncontrollably Hysterical', line1: 'Onbedaarlijk', line2: 'Hysterisch' },
+  { id: 'n04', nl: 'Krenterig Gierig', en: 'Stingily Cheap', line1: 'Krenterig', line2: 'Gierig' },
+  { id: 'n05', nl: 'Weelderig Lui', en: 'Luxuriously Lazy', line1: 'Weelderig', line2: 'Lui' },
+  { id: 'n06', nl: 'Baldadig Overmoedig', en: 'Recklessly Bold', line1: 'Baldadig', line2: 'Overmoedig' },
+  { id: 'n07', nl: 'Onbeheerst Driftig', en: 'Uncontrollably Hot-Headed', line1: 'Onbeheerst', line2: 'Driftig' },
+  { id: 'n08', nl: 'Genadeloos Streng', en: 'Mercilessly Strict', line1: 'Genadeloos', line2: 'Streng' },
+  { id: 'n09', nl: 'Driest Driftig', en: 'Fiercely Impulsive', line1: 'Driest', line2: 'Driftig' },
+  { id: 'n10', nl: 'Gruwelijk Moeilijk', en: 'Terribly Difficult', line1: 'Gruwelijk', line2: 'Moeilijk' },
+  { id: 'n11', nl: 'Chronische Zeikerd', en: 'Chronic Complainer', line1: 'Chronische', line2: 'Zeikerd' },
+  { id: 'n12', nl: 'Meedogenloze Bitch', en: 'Ruthless Bitch', line1: 'Meedogenloze', line2: 'Bitch' },
+  { id: 'n13', nl: 'Complete Chaoot', en: 'Complete Chaos', line1: 'Complete', line2: 'Chaoot' },
+  { id: 'n14', nl: 'Kriebelig Onrustig', en: 'Restlessly Fidgety', line1: 'Kriebelig', line2: 'Onrustig' },
+  { id: 'n15', nl: 'Notoir Sexverslaafd', en: 'Notoriously Sex-Addicted', line1: 'Notoir', line2: 'Sexverslaafd' },
+  { id: 'n16', nl: 'Lamlendig Passief', en: 'Limply Passive', line1: 'Lamlendig', line2: 'Passief' },
+  { id: 'n17', nl: 'Lazy Laatkomer', en: 'Lazy Latecomer', line1: 'Lazy', line2: 'Laatkomer' },
+  { id: 'n18', nl: 'Rampzalig Slordig', en: 'Disastrously Sloppy', line1: 'Rampzalig', line2: 'Slordig' },
+  { id: 'n19', nl: 'Pijnlijk Overgevoelig', en: 'Painfully Oversensitive', line1: 'Pijnlijk', line2: 'Overgevoelig' },
+  { id: 'n20', nl: 'Onuitstaanbaar Eigenwijs', en: 'Unbearably Stubborn', line1: 'Onuitstaanbaar', line2: 'Eigenwijs' },
+  { id: 'n21', nl: 'Meedogenloos Dominant', en: 'Ruthlessly Dominant', line1: 'Meedogenloos', line2: 'Dominant' },
+  { id: 'n22', nl: 'Neurotisch Gehaast', en: 'Neurotically Rushed', line1: 'Neurotisch', line2: 'Gehaast' },
+  { id: 'n23', nl: 'Hermetisch Gesloten', en: 'Hermetically Closed Off', line1: 'Hermetisch', line2: 'Gesloten' },
+  { id: 'n24', nl: 'Onbeschoft Brutaal', en: 'Shamelessly Rude', line1: 'Onbeschoft', line2: 'Brutaal' },
+];
+
+// ── Merry Christmas Ranking ──
+export const CHRISTMAS_POSITIVE_TRAITS: KrakendeTrait[] = [
+  { id: 'p01', nl: 'Kerstig knuffelbaar', en: 'Christmassy Cuddly', line1: 'Kerstig', line2: 'knuffelbaar' },
+  { id: 'p02', nl: 'Sprankelend sfeervol', en: 'Sparklingly Festive', line1: 'Sprankelend', line2: 'sfeervol' },
+  { id: 'p03', nl: 'Gezellig gul', en: 'Cosily Generous', line1: 'Gezellig', line2: 'gul' },
+  { id: 'p04', nl: 'Feestelijk fantastisch', en: 'Festively Fantastic', line1: 'Feestelijk', line2: 'fantastisch' },
+  { id: 'p05', nl: 'Hartverwarmend hilarisch', en: 'Heartwarmingly Hilarious', line1: 'Hartverwarmend', line2: 'hilarisch' },
+  { id: 'p06', nl: 'Sneeuwwit schattig', en: 'Snow-White Adorable', line1: 'Sneeuwwit', line2: 'schattig' },
+  { id: 'p07', nl: 'Rendierachtig razendsnel', en: 'Reindeer Fast', line1: 'Rendierachtig', line2: 'razendsnel' },
+  { id: 'p08', nl: 'Engelachtig eerlijk', en: 'Angelically Honest', line1: 'Engelachtig', line2: 'eerlijk' },
+  { id: 'p09', nl: 'Glinsterend grappig', en: 'Glitteringly Funny', line1: 'Glinsterend', line2: 'grappig' },
+  { id: 'p10', nl: 'Kaarslicht kalm', en: 'Candlelit Calm', line1: 'Kaarslicht', line2: 'kalm' },
+  { id: 'p11', nl: 'Cadeau creatief', en: 'Gift-Wrapping Creative', line1: 'Cadeau', line2: 'creatief' },
+  { id: 'p12', nl: 'Mistletoe magnetisch', en: 'Mistletoe Magnetic', line1: 'Mistletoe', line2: 'magnetisch' },
+  { id: 'p13', nl: 'Hulstachtig hulpvaardig', en: 'Holly Helpful', line1: 'Hulstachtig', line2: 'hulpvaardig' },
+  { id: 'p14', nl: 'Sterrenstralend slim', en: 'Star-Bright Smart', line1: 'Sterrenstralend', line2: 'slim' },
+  { id: 'p15', nl: 'Wollig warm', en: 'Woolly Warm', line1: 'Wollig', line2: 'warm' },
+  { id: 'p16', nl: 'Elfachtig energiek', en: 'Elfishly Energetic', line1: 'Elfachtig', line2: 'energiek' },
+  { id: 'p17', nl: 'Dennenboom dapper', en: 'Fir-Tree Brave', line1: 'Dennenboom', line2: 'dapper' },
+  { id: 'p18', nl: 'Fonkelend feestbeest', en: 'Twinkling Party Animal', line1: 'Fonkelend', line2: 'feestbeest' },
+  { id: 'p19', nl: 'Sexueel Actief', en: 'Sexually Active', line1: 'Sexueel Actief', line2: '' },
+  { id: 'p20', nl: 'Glühwein gezellig', en: 'Mulled-Wine Cosy', line1: 'Glühwein', line2: 'gezellig' },
+  { id: 'p21', nl: 'Peperkoek positief', en: 'Gingerbread Positive', line1: 'Peperkoek', line2: 'positief' },
+  { id: 'p22', nl: 'Zuurstok zoet', en: 'Candy-Cane Sweet', line1: 'Zuurstok', line2: 'zoet' },
+  { id: 'p23', nl: 'Sneeuwvlok speels', en: 'Snowflake Playful', line1: 'Sneeuwvlok', line2: 'speels' },
+  { id: 'p24', nl: 'Winters wonderlijk', en: 'Wintery Wonderful', line1: 'Winters', line2: 'wonderlijk' },
+];
+
+export const CHRISTMAS_NEGATIVE_TRAITS: KrakendeTrait[] = [
+  { id: 'n01', nl: 'Kerstig kribbig', en: 'Christmassy Cranky', line1: 'Kerstig', line2: 'kribbig' },
+  { id: 'n02', nl: 'Grinchachtig gierig', en: 'Grinch-like Stingy', line1: 'Grinchachtig', line2: 'gierig' },
+  { id: 'n03', nl: 'Scroogeachtig schriel', en: 'Scrooge-like Miserly', line1: 'Scroogeachtig', line2: 'schriel' },
+  { id: 'n04', nl: 'Sneeuwpopachtig stijf', en: 'Snowman Stiff', line1: 'Sneeuwpopachtig', line2: 'stijf' },
+  { id: 'n05', nl: 'IJskoud ijdel', en: 'Ice-Cold Vain', line1: 'IJskoud', line2: 'ijdel' },
+  { id: 'n06', nl: 'Kalkoenachtig kakelend', en: 'Turkey Cackling', line1: 'Kalkoenachtig', line2: 'kakelend' },
+  { id: 'n07', nl: 'Rendierachtig recalcitrant', en: 'Reindeer Rebellious', line1: 'Rendierachtig', line2: 'recalcitrant' },
+  { id: 'n08', nl: 'Cadeau chagrijnig', en: 'Gift Grumpy', line1: 'Cadeau', line2: 'chagrijnig' },
+  { id: 'n09', nl: 'Glühwein grenzeloos', en: 'Mulled-Wine Unhinged', line1: 'Glühwein', line2: 'grenzeloos' },
+  { id: 'n10', nl: 'Diner dramatisch', en: 'Dinner-Table Dramatic', line1: 'Diner', line2: 'dramatisch' },
+  { id: 'n11', nl: 'Lichtjes lui', en: 'Fairy-Light Lazy', line1: 'Lichtjes', line2: 'lui' },
+  { id: 'n12', nl: 'Bevroren Bitch', en: 'Frozen Bitch', line1: 'Bevroren', line2: 'Bitch' },
+  { id: 'n13', nl: 'Hulstachtig hatelijk', en: 'Holly Spiteful', line1: 'Hulstachtig', line2: 'hatelijk' },
+  { id: 'n14', nl: 'Kerstbal kinderachtig', en: 'Bauble Childish', line1: 'Kerstbal', line2: 'kinderachtig' },
+  { id: 'n15', nl: 'Engelachtig egoïstisch', en: 'Angelically Selfish', line1: 'Engelachtig', line2: 'egoïstisch' },
+  { id: 'n16', nl: 'Sneeuwvlok saai', en: 'Snowflake Boring', line1: 'Sneeuwvlok', line2: 'saai' },
+  { id: 'n17', nl: 'Mistletoe manipulatief', en: 'Mistletoe Manipulative', line1: 'Mistletoe', line2: 'manipulatief' },
+  { id: 'n18', nl: 'Bah-humbug brutaal', en: 'Bah-Humbug Rude', line1: 'Bah-humbug', line2: 'brutaal' },
+  { id: 'n19', nl: 'Peperkoek prikkelbaar', en: 'Gingerbread Irritable', line1: 'Peperkoek', line2: 'prikkelbaar' },
+  { id: 'n20', nl: 'Schranzend schaamteloos', en: 'Shamelessly Gluttonous', line1: 'Schranzend', line2: 'schaamteloos' },
+  { id: 'n21', nl: 'Familiedrama fanatiek', en: 'Family-Drama Fanatic', line1: 'Familiedrama', line2: 'fanatiek' },
+  { id: 'n22', nl: 'Ondankbaar onuitstaanbaar', en: 'Ungratefully Unbearable', line1: 'Ondankbaar', line2: 'onuitstaanbaar' },
+  { id: 'n23', nl: 'Stout sexverslaafd', en: 'Naughty Sex-Addicted', line1: 'Stout', line2: 'sexverslaafd' },
+  { id: 'n24', nl: 'Kerstkater kreunend', en: 'Christmas-Hangover Moaning', line1: 'Kerstkater', line2: 'kreunend' },
+];
+
+export const TRAITS_BY_VARIANT: Record<ShowVariantId, { positive: KrakendeTrait[]; negative: KrakendeTrait[] }> = {
+  halloween: { positive: HALLOWEEN_POSITIVE_TRAITS, negative: HALLOWEEN_NEGATIVE_TRAITS },
+  standard: { positive: STANDARD_POSITIVE_TRAITS, negative: STANDARD_NEGATIVE_TRAITS },
+  christmas: { positive: CHRISTMAS_POSITIVE_TRAITS, negative: CHRISTMAS_NEGATIVE_TRAITS },
+};
+
+export const getTraitsForVariant = (variant?: string | null) =>
+  TRAITS_BY_VARIANT[(variant as ShowVariantId)] ?? TRAITS_BY_VARIANT.halloween;
+
+// Back-compat aliases (Halloween is the default show)
+export const DEFAULT_POSITIVE_TRAITS = HALLOWEEN_POSITIVE_TRAITS;
+export const DEFAULT_NEGATIVE_TRAITS = HALLOWEEN_NEGATIVE_TRAITS;

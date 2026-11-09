@@ -1,22 +1,42 @@
 import { KrakendeState, KrakendePhase, KrakendeLanguage, KrakendeTrait } from './types';
-import { DEFAULT_POSITIVE_TRAITS, DEFAULT_NEGATIVE_TRAITS } from './defaults';
+import { DEFAULT_POSITIVE_TRAITS, getTraitsForVariant } from './defaults';
+import { getShowVariant } from '@/show/variants';
 import { rankingService } from '@/lib/pocketbase';
 import { broadcastSessionPatch } from '@/lib/localDisplaySync';
 
-export const getInitialState = (): KrakendeState => ({
-  phase: 'positive-voting',
-  language: 'nl',
-  positiveTraits: DEFAULT_POSITIVE_TRAITS,
-  negativeTraits: DEFAULT_NEGATIVE_TRAITS,
-  submissions: [],
-  revealedIndex: 0,
-  completedPhases: [],
-});
+export const getInitialState = (variant?: string | null): KrakendeState => {
+  const resolved = getShowVariant(variant).id;
+  const traits = getTraitsForVariant(resolved);
+  return {
+    phase: 'positive-voting',
+    language: 'nl',
+    positiveTraits: traits.positive,
+    negativeTraits: traits.negative,
+    submissions: [],
+    revealedIndex: 0,
+    completedPhases: [],
+    variant: resolved,
+  };
+};
+
+// Read the active show variant from session.headings._variant (set in /pre-presenter),
+// falling back to hostname detection, then Halloween.
+export const getSessionVariant = async (sessionId: string): Promise<string> => {
+  const hostname = typeof window !== 'undefined' ? window.location.hostname : undefined;
+  try {
+    const session = await rankingService.getSessionById(sessionId) as unknown as { headings?: string | Record<string, unknown> };
+    const h = typeof session?.headings === 'string' ? JSON.parse(session.headings) : session?.headings;
+    const v = h && typeof h === 'object' ? (h as Record<string, unknown>)._variant : undefined;
+    return getShowVariant(typeof v === 'string' ? v : null, hostname).id;
+  } catch {
+    return getShowVariant(null, hostname).id;
+  }
+};
 
 export const ensureKrakendeState = (raw: unknown): KrakendeState => {
-  const initial = getInitialState();
-  if (!raw || typeof raw !== 'object') return initial;
+  if (!raw || typeof raw !== 'object') return getInitialState();
   const obj = raw as Partial<KrakendeState>;
+  const initial = getInitialState(obj.variant);
 
   const mergeWithDefaults = (list: unknown, defaults: typeof DEFAULT_POSITIVE_TRAITS) => {
     if (!Array.isArray(list) || list.length === 0) return defaults;
@@ -35,8 +55,9 @@ export const ensureKrakendeState = (raw: unknown): KrakendeState => {
     ...initial,
     ...obj,
     completedPhases: Array.isArray(obj.completedPhases) ? obj.completedPhases : [],
-    positiveTraits: DEFAULT_POSITIVE_TRAITS,
-    negativeTraits: DEFAULT_NEGATIVE_TRAITS,
+    positiveTraits: initial.positiveTraits,
+    negativeTraits: initial.negativeTraits,
+    variant: initial.variant,
     submissions: Array.isArray(obj.submissions) ? obj.submissions : [],
     phase: obj.phase || initial.phase,
     language: obj.language || initial.language,
@@ -275,7 +296,7 @@ export const resetState = async (
   currentState: KrakendeState
 ): Promise<KrakendeState> => {
   return await updateState(sessionId, (current) => {
-    const initial = getInitialState();
+    const initial = getInitialState(current.variant);
     return {
       ...initial,
       language: current.language,

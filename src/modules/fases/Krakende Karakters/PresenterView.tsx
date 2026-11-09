@@ -21,9 +21,12 @@ const PresenterView: React.FC<FaseCommonProps> = ({ sessionId, faseKey, moduleSt
     const shouldReset = !moduleStateJson || faseKey === '13/02';
     if (shouldReset) {
       didInitForFase.current = faseKey;
-      const initial = krakendeLogic.getInitialState();
-      onModuleStateJson?.(JSON.stringify(initial));
-      krakendeLogic.updateState(sessionId, () => initial)
+      krakendeLogic.getSessionVariant(sessionId)
+        .then((variant) => {
+          const initial = krakendeLogic.getInitialState(variant);
+          onModuleStateJson?.(JSON.stringify(initial));
+          return krakendeLogic.updateState(sessionId, () => initial);
+        })
         .then(() => console.log('[Krakende PresenterView] State reset to initial at', faseKey))
         .catch((e) => console.error('[Krakende PresenterView] Reset failed:', e));
       // Clear votes from separate collection

@@ -27,4 +27,5 @@ export interface KrakendeState {
   submissions: KrakendeSubmission[];
   revealedIndex: number; // how many traits have been revealed on display (0-24)
   completedPhases: KrakendePhase[]; // which phases have already been completed
+  variant?: string; // show variant id (halloween | standard | christmas) — picks the trait set
 }
