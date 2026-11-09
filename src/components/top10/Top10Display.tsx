@@ -19,19 +19,6 @@ interface Top10DisplayProps {
 const barlowFont = '"Barlow Semi Condensed", sans-serif';
 const nameFont = '"Barlow Semi Condensed", sans-serif';
 
-const TOP10_HEADINGS: Record<string, string> = {
-    '17/05': 'Je hebt een pijnlijke pukkel op je bil. /n Wie mag hem voor je uitknijpen?',
-    '17/06': 'Wie denkt dat ie always gelijk heeft?',
-    '17/07': 'Wie doet tegen betaling de naakte fotoshoot /n van het Perfecte Plaatje?',
-    '17/08': 'Wie kan 40 dagen zonder sex?',
-    '17/09': 'Wie kan absoluut niet tegen kritiek?',
-    '17/10': 'Wie is de ideale schoonzoon of -dochter?',
-    '17/11': 'Wie maakt de allerlelijkste Selfies ?',
-    '17/12': 'Wie is het meest verslaafd aan Social Media?',
-    '17/13': 'Wie krijgt de meeste bekeuringen?',
-    '17/14': 'Jullie doen mee met Temptation Island. /n Wie heeft als eerste iemand tussen de lakens?',
-};
-
 /* ──────── colour palette for word cloud names ──────── */
 const CLOUD_COLORS = [
     '#FF6B6B', '#4ECDC4', '#45B7D1', '#F7DC6F', '#BB8FCE',
@@ -507,8 +494,7 @@ export default function Top10Display({ state, heading, mediaUrl, faseKey, sessio
 
     const isVideo = !!mediaUrl && /\.(mp4|mov|avi|m4v|webm)$/i.test(mediaUrl);
 
-    // Override heading with hardcoded map
-    const displayHeading = (faseKey && TOP10_HEADINGS[faseKey]) || heading;
+    const displayHeading = heading;
 
     return (
         <div

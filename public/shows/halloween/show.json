@@ -1,0 +1,665 @@
+{
+  "id": "halloween",
+  "name": "Creepy Ranking (Halloween)",
+  "emoji": "🎃",
+  "colors": {
+    "theme": "#ff7518",
+    "accent": "#8a2be2",
+    "glow": "rgba(255, 117, 24, 0.4)",
+    "background": "radial-gradient(ellipse at top, #2d0a3d 0%, #0d0115 100%)"
+  },
+  "logo": "ranking_logo.webp",
+  "trailer": "trailercreepy.m4v",
+  "headings": {
+    "01/00": {
+      "heading": "In welk team zit je?",
+      "image": ""
+    },
+    "01/01": {
+      "heading": "In welk team zit je?",
+      "image": ""
+    },
+    "01/02": {
+      "heading": "Wat is jouw naam?",
+      "image": ""
+    },
+    "01/03": {
+      "heading": "Wat is jouw naam?",
+      "image": ""
+    },
+    "01/04": {
+      "heading": "Wat wordt jullie Teamnaam?",
+      "image": "RankingNaam.mp4"
+    },
+    "01/05": {
+      "heading": "Wat wordt jullie Teamyell?",
+      "image": "RankingKreet.mp4"
+    },
+    "01/06": {
+      "heading": "Maak een selfie Video en zet die in de Photo App",
+      "image": "RankingSelfie.mp4"
+    },
+    "01/07": {
+      "heading": "Wie is jullie Teamleider?",
+      "image": ""
+    },
+    "02/00": {
+      "heading": "Tijd voor\nronde 2!",
+      "image": ""
+    },
+    "07/01": {
+      "heading": "Zitten & Staan",
+      "image": "trailercreepy.m4v"
+    },
+    "07/05": {
+      "heading": "Superfoods /n Ik zweer erbij",
+      "image": "RankingSuperfoods.m4v"
+    },
+    "07/06": {
+      "heading": "Ik flirt soms /n om iets te krijgen",
+      "image": "RankingFlirt.m4v"
+    },
+    "07/07": {
+      "heading": "Houseparty /n Niks leukers dan",
+      "image": "RankingHouseparty.m4v"
+    },
+    "07/08": {
+      "heading": "Socials checken /n Het eerste wat ik doe",
+      "image": "RankingSocials.m4v"
+    },
+    "07/09": {
+      "heading": "Kleding /n Mijn hele salaris gaat op aan",
+      "image": "RankingKleding.m4v"
+    },
+    "07/10": {
+      "heading": "In een 'all-in' /n Ik zweer bij een vakantie",
+      "image": "All-In.m4v"
+    },
+    "07/11": {
+      "heading": "Sauna /n Ik vind dat zo vies",
+      "image": "RankingSauna.m4v"
+    },
+    "07/12": {
+      "heading": "Met een collega /n Heb ik weleens wat gehad",
+      "image": "RankingCollega.m4v"
+    },
+    "07/13": {
+      "heading": "Billen /n Ik val echt op",
+      "image": "RankingBillen.m4v"
+    },
+    "07/14": {
+      "heading": "Gat in mijn hand /n Ik heb een enorm",
+      "image": "RankingGat.m4v"
+    },
+    "07/15": {
+      "heading": "Teveel /n Ik drink nooit",
+      "image": "RankingDrink.m4v"
+    },
+    "10/01": {
+      "heading": "De Top 3",
+      "image": "trailercreepy.m4v"
+    },
+    "10/05": {
+      "heading": "Wie wordt er echt heel erg snel verliefd",
+      "image": "dracula.webp"
+    },
+    "10/06": {
+      "heading": "Wie is de ideale schoon- zoon of zus?",
+      "image": "frankenstein.webp"
+    },
+    "10/07": {
+      "heading": "Je vliegtuig stort neer in de Andes. /n Wie eet je als eerste op ?",
+      "image": "zombie.webp"
+    },
+    "10/08": {
+      "heading": "Wie zou je absoluut niet /n op je kinderen laten passen?",
+      "image": "witch.webp"
+    },
+    "10/09": {
+      "heading": "Wie heeft de meeste crypto's",
+      "image": "mummy.webp"
+    },
+    "10/10": {
+      "heading": "Wie komt het vaakst te laat?",
+      "image": "skeleton.webp"
+    },
+    "10/11": {
+      "heading": "Wie zou er als eerste een account aanmaken /n op OnlyFans?",
+      "image": "werewolf.webp"
+    },
+    "10/12": {
+      "heading": "Wie moet je zeker geen geheim vertellen?",
+      "image": "ghost.webp"
+    },
+    "10/13": {
+      "heading": "Wie zou je meenemen naar een parenclub?",
+      "image": "sinister-man.webp"
+    },
+    "13/01": {
+      "heading": "Krakende Karakters",
+      "image": "trailercreepy.m4v"
+    },
+    "13/02": {
+      "heading": "Hoe kom je hier doorheen?",
+      "image": ""
+    },
+    "13/03": {
+      "heading": "Goede Geinige Eigenschappen",
+      "image": ""
+    },
+    "13/04": {
+      "heading": "Resultaten Goede Eigenschappen",
+      "image": ""
+    },
+    "13/05": {
+      "heading": "Geinige grappenmaker...",
+      "image": ""
+    },
+    "17/01": {
+      "heading": "De Top 10",
+      "image": "trailercreepy.m4v"
+    },
+    "17/02": {
+      "heading": "Kies iemand uit een ander team!",
+      "image": ""
+    },
+    "17/05": {
+      "heading": "Je hebt een pijnlijke pukkel op je bil. /n Wie mag hem voor je uitknijpen?",
+      "image": "hannibal.webp"
+    },
+    "17/06": {
+      "heading": "Wie denkt dat ie always gelijk heeft?",
+      "image": "always-right.webp"
+    },
+    "17/07": {
+      "heading": "Wie doet tegen betaling de naakte fotoshoot /n van het Perfecte Plaatje?",
+      "image": "photoshoot.webp"
+    },
+    "17/08": {
+      "heading": "Wie kan 40 dagen zonder sex?",
+      "image": "40-days.webp"
+    },
+    "17/09": {
+      "heading": "Wie kan absoluut niet tegen kritiek?",
+      "image": "trump-pumpkin.webp"
+    },
+    "17/10": {
+      "heading": "Wie is de ideale schoonzoon of -dochter?",
+      "image": "inlaw.webp"
+    },
+    "17/11": {
+      "heading": "Wie maakt de allerlelijkste Selfies ?",
+      "image": "selfie-monster.webp"
+    },
+    "17/12": {
+      "heading": "Wie is het meest verslaafd aan Social Media?",
+      "image": "socials-zombie.webp"
+    },
+    "17/13": {
+      "heading": "Wie krijgt de meeste bekeuringen?",
+      "image": "speeding-ticket.webp"
+    },
+    "17/14": {
+      "heading": "Jullie doen mee met Temptation Island. /n Wie heeft als eerste iemand tussen de lakens?",
+      "image": "temptation.webp"
+    },
+    "20/01": {
+      "heading": "De Finale",
+      "image": "trailercreepy.m4v"
+    }
+  },
+  "finaleCards": [
+    {
+      "id": "betoverd",
+      "name": "Betoverd",
+      "image": "betoverd.jpeg",
+      "line1": "Jammer",
+      "line2": "jullie halveren",
+      "color": "#ff7518"
+    },
+    {
+      "id": "vrolijk",
+      "name": "Vrolijk",
+      "image": "vrolijk.jpeg",
+      "line1": "Lekker",
+      "line2": "5 munten extra",
+      "color": "#ff7518"
+    },
+    {
+      "id": "ondeugend",
+      "name": "Ondeugend",
+      "image": "ondeugend.jpeg",
+      "line1": "Geef 1 munt",
+      "line2": "aan elk team",
+      "color": "#ff7518"
+    },
+    {
+      "id": "mystiek",
+      "name": "Mystiek",
+      "image": "mystiek.jpeg",
+      "line1": "Krijg 1 munt",
+      "line2": "van elk team",
+      "color": "#ff7518"
+    },
+    {
+      "id": "gentle",
+      "name": "Gentle",
+      "image": "gentle.jpeg",
+      "line1": "Lever",
+      "line2": "3 munten in",
+      "color": "#ff7518"
+    },
+    {
+      "id": "elegant",
+      "name": "Elegant",
+      "image": "elegant.jpeg",
+      "line1": "Lekker",
+      "line2": "jullie verdubbelen",
+      "color": "#ff7518"
+    },
+    {
+      "id": "wijs",
+      "name": "Wijs",
+      "image": "wijs.jpeg",
+      "line1": "Lever",
+      "line2": "7 munten in",
+      "color": "#ff7518"
+    },
+    {
+      "id": "muzikaal",
+      "name": "Muzikaal",
+      "image": "muzikaal.jpeg",
+      "line1": "Jullie",
+      "line2": "ver<span class=\"large-num\">3</span>voudigen",
+      "color": "#ff7518"
+    }
+  ],
+  "aliases": {
+    "teamnaam": "RankingNaam.mp4",
+    "teamyell": "RankingKreet.mp4",
+    "selfie": "RankingSelfie.mp4",
+    "super": "RankingSuperfoods.m4v",
+    "flirt": "RankingFlirt.m4v",
+    "houseparty": "RankingHouseparty.m4v",
+    "socials": "RankingSocials.m4v",
+    "kleding": "RankingKleding.m4v",
+    "all-in": "All-In.m4v",
+    "sauna": "RankingSauna.m4v",
+    "collega": "RankingCollega.m4v",
+    "billen": "RankingBillen.m4v",
+    "gat": "RankingGat.m4v",
+    "teveel": "RankingDrink.m4v",
+    "trailerzit": "trailercreepy.m4v",
+    "trailerzitten": "trailercreepy.m4v",
+    "trailertop3": "trailercreepy.m4v",
+    "trailerkrakende": "trailercreepy.m4v",
+    "trailertop10": "trailercreepy.m4v",
+    "trailerfinale": "trailercreepy.m4v",
+    "TrailerZitten.mp4": "trailercreepy.m4v",
+    "TrailerTop3.mp4": "trailercreepy.m4v",
+    "Top3.mp4": "trailercreepy.m4v",
+    "KrakendeKarakters.mp4": "trailercreepy.m4v",
+    "Top10.mp4": "trailercreepy.m4v",
+    "GuiltyPleasure.mp4": "trailercreepy.m4v",
+    "end.m4v": "trailercreepy.m4v",
+    "verliefd.webp": "dracula.webp",
+    "schoonzoon.webp": "frankenstein.webp",
+    "andes.webp": "zombie.webp",
+    "kinderen.webp": "witch.webp",
+    "crypto.webp": "mummy.webp",
+    "cry.webp": "skeleton.webp",
+    "only.webp": "werewolf.webp",
+    "geheim.webp": "ghost.webp",
+    "parenclub.webp": "sinister-man.webp",
+    "pukkel.webp": "hannibal.webp",
+    "right.webp": "always-right.webp",
+    "plaatje.webp": "photoshoot.webp",
+    "40dagen.webp": "40-days.webp",
+    "echt.webp": "trump-pumpkin.webp",
+    "selfie.webp": "selfie-monster.webp",
+    "socials.webp": "socials-zombie.webp",
+    "verlies.webp": "speeding-ticket.webp"
+  },
+  "krakende": {
+    "positive": [
+      {
+        "id": "p01",
+        "nl": "Spookachtig sprankelend",
+        "en": "Spookily Sparkling",
+        "line1": "Spookachtig",
+        "line2": "sprankelend"
+      },
+      {
+        "id": "p02",
+        "nl": "Griezelig grappig",
+        "en": "Creepily Funny",
+        "line1": "Griezelig",
+        "line2": "grappig"
+      },
+      {
+        "id": "p03",
+        "nl": "Monsterlijk moedig",
+        "en": "Monstrously Brave",
+        "line1": "Monsterlijk",
+        "line2": "moedig"
+      },
+      {
+        "id": "p04",
+        "nl": "Pompoenachtig positief",
+        "en": "Pumpkin Positive",
+        "line1": "Pompoenachtig",
+        "line2": "positief"
+      },
+      {
+        "id": "p05",
+        "nl": "Hekserig hilarisch",
+        "en": "Witchy Hilarious",
+        "line1": "Hekserig",
+        "line2": "hilarisch"
+      },
+      {
+        "id": "p06",
+        "nl": "Vampierachtig vindingrijk",
+        "en": "Vampiric Resourceful",
+        "line1": "Vampierachtig",
+        "line2": "vindingrijk"
+      },
+      {
+        "id": "p07",
+        "nl": "Spinnig spontaan",
+        "en": "Spider Spontaneous",
+        "line1": "Spinnig",
+        "line2": "spontaan"
+      },
+      {
+        "id": "p08",
+        "nl": "Skeletachtig speels",
+        "en": "Skeletally Playful",
+        "line1": "Skeletachtig",
+        "line2": "speels"
+      },
+      {
+        "id": "p09",
+        "nl": "Vleermuisachtig vrolijk",
+        "en": "Bat Cheerful",
+        "line1": "Vleermuisachtig",
+        "line2": "vrolijk"
+      },
+      {
+        "id": "p10",
+        "nl": "Mummieficerend mysterieus",
+        "en": "Mummifying Mysterious",
+        "line1": "Mummieficerend",
+        "line2": "mysterieus"
+      },
+      {
+        "id": "p11",
+        "nl": "Behekst behulpzaam",
+        "en": "Bewitched Helpful",
+        "line1": "Behekst",
+        "line2": "behulpzaam"
+      },
+      {
+        "id": "p12",
+        "nl": "Griezelachtig genereus",
+        "en": "Eerily Generous",
+        "line1": "Griezelachtig",
+        "line2": "genereus"
+      },
+      {
+        "id": "p13",
+        "nl": "Eng enthousiast",
+        "en": "Scarily Enthusiastic",
+        "line1": "Eng",
+        "line2": "enthousiast"
+      },
+      {
+        "id": "p14",
+        "nl": "Vlijmscherp vriendelijk",
+        "en": "Razor-Sharp Friendly",
+        "line1": "Vlijmscherp",
+        "line2": "vriendelijk"
+      },
+      {
+        "id": "p15",
+        "nl": "Bovennatuurlijk blij",
+        "en": "Supernaturally Happy",
+        "line1": "Bovennatuurlijk",
+        "line2": "blij"
+      },
+      {
+        "id": "p16",
+        "nl": "Krankzinnig creatief",
+        "en": "Insanely Creative",
+        "line1": "Krankzinnig",
+        "line2": "creatief"
+      },
+      {
+        "id": "p17",
+        "nl": "Sinister slim",
+        "en": "Sinisterly Smart",
+        "line1": "Sinister",
+        "line2": "slim"
+      },
+      {
+        "id": "p18",
+        "nl": "Griezelig gul",
+        "en": "Creepily Generous",
+        "line1": "Griezelig",
+        "line2": "gul"
+      },
+      {
+        "id": "p19",
+        "nl": "Sexueel Actief",
+        "en": "Sexually Active",
+        "line1": "Sexueel Actief",
+        "line2": ""
+      },
+      {
+        "id": "p20",
+        "nl": "Macaber meegaand",
+        "en": "Macabre Accommodating",
+        "line1": "Macaber",
+        "line2": "meegaand"
+      },
+      {
+        "id": "p21",
+        "nl": "Spooky Symphatiek",
+        "en": "Spooky Sympathetic",
+        "line1": "Spooky",
+        "line2": "Symphatiek"
+      },
+      {
+        "id": "p22",
+        "nl": "Zombieachtig zorgzaam",
+        "en": "Zombie Caring",
+        "line1": "Zombieachtig",
+        "line2": "zorgzaam"
+      },
+      {
+        "id": "p23",
+        "nl": "Duivels dapper",
+        "en": "Devilish Brave",
+        "line1": "Duivels",
+        "line2": "dapper"
+      },
+      {
+        "id": "p24",
+        "nl": "Onheilspellend optimistisch",
+        "en": "Ominously Optimistic",
+        "line1": "Onheilspellend",
+        "line2": "optimistisch"
+      }
+    ],
+    "negative": [
+      {
+        "id": "n01",
+        "nl": "Spookachtig stil",
+        "en": "Spookily Quiet",
+        "line1": "Spookachtig",
+        "line2": "stil"
+      },
+      {
+        "id": "n02",
+        "nl": "Griezelig gierig",
+        "en": "Creepily Stingy",
+        "line1": "Griezelig",
+        "line2": "gierig"
+      },
+      {
+        "id": "n03",
+        "nl": "Monsterlijk mopperig",
+        "en": "Monstrously Grumpy",
+        "line1": "Monsterlijk",
+        "line2": "mopperig"
+      },
+      {
+        "id": "n04",
+        "nl": "Pompoenachtig pessimistisch",
+        "en": "Pumpkin Pessimistic",
+        "line1": "Pompoenachtig",
+        "line2": "pessimistisch"
+      },
+      {
+        "id": "n05",
+        "nl": "Hekserig hatelijk",
+        "en": "Witchy Spiteful",
+        "line1": "Hekserig",
+        "line2": "hatelijk"
+      },
+      {
+        "id": "n06",
+        "nl": "Vampierachtig veeleisend",
+        "en": "Vampiric Demanding",
+        "line1": "Vampierachtig",
+        "line2": "veeleisend"
+      },
+      {
+        "id": "n07",
+        "nl": "Zombieachtig zelfingenomen",
+        "en": "Zombie Smug",
+        "line1": "Zombieachtig",
+        "line2": "zelfingenomen"
+      },
+      {
+        "id": "n08",
+        "nl": "Spinnig slinks",
+        "en": "Spider Cunning",
+        "line1": "Spinnig",
+        "line2": "slinks"
+      },
+      {
+        "id": "n09",
+        "nl": "Skeletachtig stug",
+        "en": "Skeletally Stubborn",
+        "line1": "Skeletachtig",
+        "line2": "stug"
+      },
+      {
+        "id": "n10",
+        "nl": "Vleermuisachtig vals",
+        "en": "Bat Mean",
+        "line1": "Vleermuisachtig",
+        "line2": "vals"
+      },
+      {
+        "id": "n11",
+        "nl": "Mummieficerend muggenzifterig",
+        "en": "Mummifying Nitpicking",
+        "line1": "Mummieficerend",
+        "line2": "muggenzifterig"
+      },
+      {
+        "id": "n12",
+        "nl": "Behekste Bitch",
+        "en": "Bewitched Bitch",
+        "line1": "Behekste",
+        "line2": "Bitch"
+      },
+      {
+        "id": "n13",
+        "nl": "Griezelachtig gemeen",
+        "en": "Eerily Mean",
+        "line1": "Griezelachtig",
+        "line2": "gemeen"
+      },
+      {
+        "id": "n14",
+        "nl": "Duivels dramatisch",
+        "en": "Devilish Dramatic",
+        "line1": "Duivels",
+        "line2": "dramatisch"
+      },
+      {
+        "id": "n15",
+        "nl": "Eng egoïstisch",
+        "en": "Scarily Selfish",
+        "line1": "Eng",
+        "line2": "egoïstisch"
+      },
+      {
+        "id": "n16",
+        "nl": "Spookachtig saai",
+        "en": "Spookily Boring",
+        "line1": "Spookachtig",
+        "line2": "saai"
+      },
+      {
+        "id": "n17",
+        "nl": "Magisch manipulatief",
+        "en": "Magically Manipulative",
+        "line1": "Magisch",
+        "line2": "manipulatief"
+      },
+      {
+        "id": "n18",
+        "nl": "Bovennatuurlijk brutaal",
+        "en": "Supernaturally Cheeky",
+        "line1": "Bovennatuurlijk",
+        "line2": "brutaal"
+      },
+      {
+        "id": "n19",
+        "nl": "Cryptisch chagrijnig",
+        "en": "Cryptically Cranky",
+        "line1": "Cryptisch",
+        "line2": "chagrijnig"
+      },
+      {
+        "id": "n20",
+        "nl": "Sinister sadistisch",
+        "en": "Sinisterly Sadistic",
+        "line1": "Sinister",
+        "line2": "sadistisch"
+      },
+      {
+        "id": "n21",
+        "nl": "Griezelig grievend",
+        "en": "Creepily Hurtful",
+        "line1": "Griezelig",
+        "line2": "grievend"
+      },
+      {
+        "id": "n22",
+        "nl": "Onheilspellend onbetrouwbaar",
+        "en": "Ominously Untrustworthy",
+        "line1": "Onheilspellend",
+        "line2": "onbetrouwbaar"
+      },
+      {
+        "id": "n23",
+        "nl": "Sluty sexverslaafd",
+        "en": "Slutty Sex-Addicted",
+        "line1": "Sluty",
+        "line2": "sexverslaafd"
+      },
+      {
+        "id": "n24",
+        "nl": "Spookhuisachtig smerig",
+        "en": "Haunted House Filthy",
+        "line1": "Spookhuisachtig",
+        "line2": "smerig"
+      }
+    ]
+  }
+}

@@ -1,5 +1,6 @@
 'use client';
 
+import { showIdFromHeadings } from '../../../rankingengine/packs.ts';
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import DisplayVideo from '@/components/common/DisplayVideo';
 import { ShowIntroduction } from '@/show/branding';
@@ -342,7 +343,7 @@ export default function DisplayPage() {
 
     const resolveMedia = (name: string) => {
       if (!name) return '';
-      return motherfileService.fileUrl(name);
+      return motherfileService.fileUrl(name, showIdFromHeadings(currentSession.headings));
     };
 
     if (!fileName) {
@@ -443,7 +444,8 @@ export default function DisplayPage() {
       const headingsJson = currentSession.headings || '{}';
       const heading = faseService.getCurrentHeading(headingsJson, currentSession.current_fase) || '';
       const imageName = faseService.getCurrentImage(headingsJson, currentSession.current_fase) || '';
-      const mediaUrl = imageName ? motherfileService.fileUrl(imageName) : '';
+      const showId = showIdFromHeadings(headingsJson);
+      const mediaUrl = imageName ? motherfileService.fileUrl(imageName, showId) : '';
       const ModDisplay = mod.DisplayView;
       const allPlayerNames = currentSession.playernames ? teamService.parsePlayerNames(currentSession.playernames) : [];
       console.log(`[Display ${APP_VERSION}] Rendering module`, mod.title, 'for', currentSession.current_fase);
@@ -455,6 +457,7 @@ export default function DisplayPage() {
             moduleStateJson={mod.stateField ? moduleStates[mod.stateField] : undefined}
             heading={heading}
             mediaUrl={mediaUrl}
+            showId={showId}
             allPlayerNames={allPlayerNames}
           />
           {versionBadge}

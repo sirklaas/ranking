@@ -1,5 +1,6 @@
 'use client';
 
+import { showIdFromHeadings } from '../../../rankingengine/packs.ts';
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import Image from 'next/image';
 import { ShowLogo } from '@/show/branding';
@@ -643,7 +644,8 @@ export default function PlayerPage() {
 
 
 
-      const mediaUrl = imageName ? motherfileService.fileUrl(imageName) : '';
+      const showId = showIdFromHeadings(headingsJson);
+      const mediaUrl = imageName ? motherfileService.fileUrl(imageName, showId) : '';
 
       let savedPlayerId: string | null = null;
       if (typeof window !== 'undefined') {
@@ -663,6 +665,7 @@ export default function PlayerPage() {
           onModuleStateJson={(json) => { if (mod.stateField) setModuleStates((prev) => ({ ...prev, [mod.stateField!]: json })); }}
           heading={heading}
           mediaUrl={mediaUrl}
+          showId={showId}
           playerInfo={{
             playerId: savedPlayerId || selectedPlayerName || `anon_${teamNumber}`,
             playerName: selectedPlayerName || 'Speler',

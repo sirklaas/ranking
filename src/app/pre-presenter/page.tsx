@@ -5,6 +5,7 @@ import Link from 'next/link';
 import * as XLSX from 'xlsx';
 import { SHOW_VARIANTS, ShowVariantId, getShowVariant, getAllVariants } from '@/show/variants';
 import { broadcastSessionPatch } from '@/lib/localDisplaySync';
+import { listShowMedia, headingsForShow, isShowId, DEFAULT_SHOW_ID } from '../../../rankingengine/packs.ts';
 
 interface PreloadItem {
   id: string;
@@ -15,63 +16,8 @@ interface PreloadItem {
   error?: string;
 }
 
-const MEDIA_CATALOG = [
-  // Intro & Zitten Video's
-  { name: 'Ranking Naam Video', url: '/Halloween/Video/RankingNaam.mp4', category: 'video' },
-  { name: 'Ranking Kreet Video', url: '/Halloween/Video/RankingKreet.mp4', category: 'video' },
-  { name: 'Ranking Selfie Video', url: '/Halloween/Video/RankingSelfie.mp4', category: 'video' },
-  { name: 'Ranking Superfoods Video', url: '/Halloween/Video/RankingSuperfoods.m4v', category: 'video' },
-  { name: 'All-In Video', url: '/Halloween/Video/All-In.m4v', category: 'video' },
-  { name: 'Ranking Drink Video', url: '/Halloween/Video/RankingDrink.m4v', category: 'video' },
-  { name: 'Ranking Billen Video', url: '/Halloween/Video/RankingBillen.m4v', category: 'video' },
-  { name: 'Ranking Flirt Video', url: '/Halloween/Video/RankingFlirt.m4v', category: 'video' },
-  { name: 'Ranking Gat Video', url: '/Halloween/Video/RankingGat.m4v', category: 'video' },
-  { name: 'Ranking Houseparty Video', url: '/Halloween/Video/RankingHouseparty.m4v', category: 'video' },
-  { name: 'Ranking Kleding Video', url: '/Halloween/Video/RankingKleding.m4v', category: 'video' },
-  { name: 'Ranking Collega Video', url: '/Halloween/Video/RankingCollega.m4v', category: 'video' },
-  { name: 'Ranking Sauna Video', url: '/Halloween/Video/RankingSauna.m4v', category: 'video' },
-  { name: 'Ranking Socials Video', url: '/Halloween/Video/RankingSocials.m4v', category: 'video' },
-
-  // Trailers
-  { name: 'Halloween Creepy Trailer', url: '/Halloween/Video/trailercreepy.m4v', category: 'video' },
-  { name: 'Krakende Karakters Trailer', url: '/trailers/Trailers/KrakendeKarakters.mp4', category: 'video' },
-  { name: 'Top 3 Trailer', url: '/trailers/Trailers/Top3.mp4', category: 'video' },
-  { name: 'Top 10 Trailer', url: '/trailers/Trailers/Top10.mp4', category: 'video' },
-
-  // Top 3 Illustraties
-  { name: 'Dracula (Top 3)', url: '/Halloween/Images/Top3/dracula.webp', category: 'image' },
-  { name: 'Frankenstein (Top 3)', url: '/Halloween/Images/Top3/frankenstein.webp', category: 'image' },
-  { name: 'Zombie (Top 3)', url: '/Halloween/Images/Top3/zombie.webp', category: 'image' },
-  { name: 'Witch (Top 3)', url: '/Halloween/Images/Top3/witch.webp', category: 'image' },
-  { name: 'Mummy (Top 3)', url: '/Halloween/Images/Top3/mummy.webp', category: 'image' },
-  { name: 'Skeleton (Top 3)', url: '/Halloween/Images/Top3/skeleton.webp', category: 'image' },
-  { name: 'Werewolf (Top 3)', url: '/Halloween/Images/Top3/werewolf.webp', category: 'image' },
-  { name: 'Ghost (Top 3)', url: '/Halloween/Images/Top3/ghost.webp', category: 'image' },
-  { name: 'Sinister Man (Top 3)', url: '/Halloween/Images/Top3/sinister-man.webp', category: 'image' },
-
-  // Top 10 Illustraties
-  { name: 'Hannibal (Top 10)', url: '/Halloween/Images/Top10/hannibal.webp', category: 'image' },
-  { name: 'Always Right (Top 10)', url: '/Halloween/Images/Top10/always-right.webp', category: 'image' },
-  { name: 'Photoshoot (Top 10)', url: '/Halloween/Images/Top10/photoshoot.webp', category: 'image' },
-  { name: '40 Days (Top 10)', url: '/Halloween/Images/Top10/40-days.webp', category: 'image' },
-  { name: 'Trump Pumpkin (Top 10)', url: '/Halloween/Images/Top10/trump-pumpkin.webp', category: 'image' },
-  { name: 'Inlaw (Top 10)', url: '/Halloween/Images/Top10/inlaw.webp', category: 'image' },
-  { name: 'Selfie Monster (Top 10)', url: '/Halloween/Images/Top10/selfie-monster.webp', category: 'image' },
-  { name: 'Socials Zombie (Top 10)', url: '/Halloween/Images/Top10/socials-zombie.webp', category: 'image' },
-  { name: 'Speeding Ticket (Top 10)', url: '/Halloween/Images/Top10/speeding-ticket.webp', category: 'image' },
-  { name: 'Temptation (Top 10)', url: '/Halloween/Images/Top10/temptation.webp', category: 'image' },
-
-  // Finale Kaarten (WebP)
-  { name: 'Betoverd (Finale)', url: '/Halloween/Images/Finale/betoverd.webp', category: 'image' },
-  { name: 'Vrolijk (Finale)', url: '/Halloween/Images/Finale/vrolijk.webp', category: 'image' },
-  { name: 'Ondeugend (Finale)', url: '/Halloween/Images/Finale/ondeugend.webp', category: 'image' },
-  { name: 'Mystiek (Finale)', url: '/Halloween/Images/Finale/mystiek.webp', category: 'image' },
-  { name: 'Gentle (Finale)', url: '/Halloween/Images/Finale/gentle.webp', category: 'image' },
-  { name: 'Elegant (Finale)', url: '/Halloween/Images/Finale/elegant.webp', category: 'image' },
-  { name: 'Wijs (Finale)', url: '/Halloween/Images/Finale/wijs.webp', category: 'image' },
-  { name: 'Muzikaal (Finale)', url: '/Halloween/Images/Finale/muzikaal.webp', category: 'image' },
-
-  // Finale Audio & SFX
+// Engine sounds shared by every show.
+const ENGINE_AUDIO: Omit<PreloadItem, 'id' | 'status'>[] = [
   { name: 'Endcard Audio', url: '/endgame/endcard_audio.mp3', category: 'audio' },
   { name: 'Lawineboys Audio', url: '/endgame/Lawineboys.m4a', category: 'audio' },
   { name: 'Glass Shatter SFX', url: '/endgame/sfx/glass_shatter.mp3', category: 'audio' },
@@ -79,7 +25,17 @@ const MEDIA_CATALOG = [
   { name: 'Sub Bass Impact SFX', url: '/endgame/sfx/sub_bass_impact.mp3', category: 'audio' },
   { name: 'Sparkle Chime SFX', url: '/endgame/sfx/sparkle_chime.mp3', category: 'audio' },
   { name: 'Tjing Sound', url: '/sfx/tjing.wav', category: 'audio' },
-] as const;
+];
+
+// Everything the chosen show uses (from its show.json) plus the engine sounds.
+const buildPreloadItems = (showId: string): PreloadItem[] => [
+  ...listShowMedia(showId).map((url) => ({
+    name: decodeURIComponent(url.split('/').pop() || url),
+    url,
+    category: (/\.(mp4|mov|m4v|webm)$/i.test(url) ? 'video' : 'image') as PreloadItem['category'],
+  })),
+  ...ENGINE_AUDIO,
+].map((m, idx) => ({ id: `m-${idx}`, ...m, status: 'pending' as const }));
 
 export default function PrePresenterPage() {
   const [session, setSession] = useState<any>(null);
@@ -95,9 +51,12 @@ export default function PrePresenterPage() {
   const [playerList, setPlayerList] = useState<string[]>([]);
 
   // Preloader State
-  const [preloadItems, setPreloadItems] = useState<PreloadItem[]>(
-    MEDIA_CATALOG.map((m, idx) => ({ id: `m-${idx}`, ...m, status: 'pending' }))
-  );
+  const [preloadItems, setPreloadItems] = useState<PreloadItem[]>(() => buildPreloadItems(DEFAULT_SHOW_ID));
+  // A different show means a different media set to preload.
+  useEffect(() => {
+    setPreloadItems(buildPreloadItems(activeVariantId));
+    setPreloadProgress(0);
+  }, [activeVariantId]);
   const [isPreloading, setIsPreloading] = useState(false);
   const [preloadProgress, setPreloadProgress] = useState(0);
 
@@ -118,8 +77,8 @@ export default function PrePresenterPage() {
           // Detect variant
           try {
             const h = typeof s.headings === 'string' ? JSON.parse(s.headings) : s.headings || {};
-            if (h._variant) {
-              setActiveVariantId(h._variant as ShowVariantId);
+            if (isShowId(h._variant)) {
+              setActiveVariantId(h._variant);
             }
           } catch {}
 
@@ -156,10 +115,8 @@ export default function PrePresenterPage() {
         headingsObj = typeof session.headings === 'string' ? JSON.parse(session.headings) : session.headings || {};
       } catch {}
 
-      headingsObj._variant = variantId;
-
       const patch = {
-        headings: JSON.stringify(headingsObj),
+        headings: JSON.stringify(headingsForShow(headingsObj, variantId)),
       };
 
       const res = await fetch('/api/session-state', {
@@ -169,6 +126,7 @@ export default function PrePresenterPage() {
       });
 
       if (res.ok) {
+        setSession((prev: any) => (prev?.id === session.id ? { ...prev, ...patch } : prev));
         broadcastSessionPatch(session.id, patch);
         setSaveStatus(`✓ Variant ingesteld op: ${variantId.toUpperCase()}`);
         setTimeout(() => setSaveStatus(null), 3000);
@@ -201,6 +159,7 @@ export default function PrePresenterPage() {
       });
 
       if (res.ok) {
+        setSession((prev: any) => (prev?.id === session.id ? { ...prev, ...patch } : prev));
         broadcastSessionPatch(session.id, patch);
         setSaveStatus('✓ Show gereset naar 01/01 (0 stemmen, 0 spelers)');
         setTimeout(() => setSaveStatus(null), 3000);
@@ -280,6 +239,7 @@ export default function PrePresenterPage() {
       });
 
       if (res.ok) {
+        setSession((prev: any) => (prev?.id === session.id ? { ...prev, ...patch } : prev));
         broadcastSessionPatch(session.id, patch);
         setPlayerList(lines);
         setSaveStatus(`✓ ${lines.length} Spelers & ${nrTeams} Teams succesvol opgeslagen!`);

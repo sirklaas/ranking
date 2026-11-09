@@ -1,7 +1,7 @@
 "use client";
 import React, { useState, useEffect, useMemo } from 'react';
 import type { FaseCommonProps } from '@/types/fases';
-import { ENDGAME_CARDS, EndgameState, DEFAULT_ENDGAME_STATE } from './endgameData';
+import { getEndgameCards, EndgameState, DEFAULT_ENDGAME_STATE } from './endgameData';
 import { ShowLogo } from '@/show/branding';
 import TrailerTitleCard from '@/components/common/TrailerTitleCard';
 
@@ -11,7 +11,9 @@ const PlayerView: React.FC<FaseCommonProps> = ({
   sessionId,
   moduleStateJson,
   playerInfo,
+  showId,
 }) => {
+  const ENDGAME_CARDS = getEndgameCards(showId);
   const [localEndgameState, setLocalEndgameState] = useState<EndgameState | null>(null);
 
   // Sync incoming props from parent / PB

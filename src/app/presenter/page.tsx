@@ -1,4 +1,5 @@
 'use client';
+import { showIdFromHeadings, headingsForShow } from '../../../rankingengine/packs.ts';
 import React, { useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import Image from 'next/image';
 import RankingSessionForm from '@/components/game/RankingSessionForm';
@@ -13,6 +14,7 @@ import { Top3State } from '@/modules/top3/types';
 import * as top10Logic from '@/modules/top10/logic';
 import { Top10State } from '@/modules/top10/types';
 import { broadcastSessionPatch } from '@/lib/localDisplaySync';
+import { getShowVariant, SHOW_VARIANTS, type ShowVariantId } from '@/show/variants';
 
 const APP_VERSION = "v9.4.51";
 
@@ -51,6 +53,9 @@ export default function PresenterPage() {
   // Show name and player management state
   const [sessionShowName, setSessionShowName] = useState('');
   const [showNameSaveStatus, setShowNameSaveStatus] = useState<string | null>(null);
+  const [isSavingVariant, setIsSavingVariant] = useState(false);
+  const [variantSaveStatus, setVariantSaveStatus] = useState<string | null>(null);
+  const variantSaveInFlight = useRef(false);
   const [playerItems, setPlayerItems] = useState<Array<{ id: string; team: number; name: string }>>([]);
   const [activeTeamFilter, setActiveTeamFilter] = useState<number | 'all'>('all');
   const [newPlayerName, setNewPlayerName] = useState('');
@@ -482,7 +487,7 @@ export default function PresenterPage() {
 
     const item = headings[nextFaseKey] || { heading: `Fase ${nextFaseKey}`, image: '' };
     const fileName = item.image || '';
-    const path = fileName ? motherfileService.fileUrl(fileName) : '';
+    const path = fileName ? motherfileService.fileUrl(fileName, showIdFromHeadings(selectedSession.headings)) : '';
     const isVideo = /\.(mp4|mov|avi|m4v|webm)$/i.test(path || fileName);
 
     return {
@@ -496,6 +501,7 @@ export default function PresenterPage() {
 
 
   const handleSessionSelect = async (session: RankingSession) => {
+    setVariantSaveStatus(null);
     setSelectedSession(session);
     setCurrentView('manage');
     // Load existing headings or import master template if empty
@@ -584,6 +590,38 @@ export default function PresenterPage() {
     }
   };
 
+  const handleSelectShowVariant = async (variantId: ShowVariantId) => {
+    if (!selectedSession || variantSaveInFlight.current) return;
+    const sessionId = selectedSession.id;
+    variantSaveInFlight.current = true;
+    setIsSavingVariant(true);
+    setVariantSaveStatus('Show opslaan…');
+    try {
+      const headings = safeJsonParse<Record<string, unknown>>(selectedSession.headings);
+      // Never discard existing content if the stored headings cannot be read.
+      if (selectedSession.headings && (!headings || Array.isArray(headings) || typeof headings !== 'object')) {
+        throw new Error('Invalid session headings');
+      }
+      const patch = { headings: JSON.stringify(headingsForShow(headings, variantId)) };
+      const response = await fetch('/api/session-state', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id: sessionId, data: patch }),
+      });
+      if (!response.ok) throw new Error('Failed to save show variant');
+      setSelectedSession(prev => prev?.id === sessionId ? { ...prev, ...patch } : prev);
+      // The editor now shows the chosen show's questions and media
+      setEditingHeadings(faseService.parseHeadings(patch.headings));
+      broadcastSessionPatch(sessionId, patch);
+      setVariantSaveStatus(`✓ ${SHOW_VARIANTS[variantId].name} opgeslagen`);
+    } catch {
+      setVariantSaveStatus('Opslaan mislukt. Je vorige show blijft geselecteerd. Probeer opnieuw.');
+    } finally {
+      variantSaveInFlight.current = false;
+      setIsSavingVariant(false);
+    }
+  };
+
   const handleHeadingUpdate = (fase: string, heading: string, image?: string) => {
     setEditingHeadings(prev => ({
       ...prev,
@@ -600,7 +638,11 @@ export default function PresenterPage() {
     if (!selectedSession) return;
 
     try {
-      const headingsJson = JSON.stringify(editingHeadings);
+      // Keep session metadata (including the chosen show) when saving slide edits.
+      const headingsJson = JSON.stringify({
+        ...safeJsonParse<Record<string, unknown>>(selectedSession.headings),
+        ...editingHeadings,
+      });
 
       // Save to current session
       await rankingService.updateSession(selectedSession.id, {
@@ -695,7 +737,7 @@ export default function PresenterPage() {
     if (!item?.image || item.image.trim() === '') return null;
     let fileName = item.image;
 
-    const path = motherfileService.fileUrl(fileName);
+    const path = motherfileService.fileUrl(fileName, showIdFromHeadings(selectedSession?.headings));
     const isVideo = /\.(mp4|mov|avi|m4v|webm)$/i.test(path || fileName);
     return {
       type: isVideo ? 'video' as const : 'image' as const,
@@ -704,7 +746,7 @@ export default function PresenterPage() {
       heading: item.heading || `Fase ${faseKey}`,
       fase: faseKey,
     };
-  }, [getHeadingsSource]);
+  }, [getHeadingsSource, selectedSession?.headings]);
 
   const getNextFaseGlobal = useCallback((faseKey: string) => {
     const ordered = getOrderedFasesGlobal();
@@ -1179,6 +1221,7 @@ export default function PresenterPage() {
                       key={mod.stateField || currentFase}
                       faseKey={currentFase}
                       sessionId={selectedSession.id}
+                      showId={showIdFromHeadings(selectedSession.headings)}
                       moduleStateJson={mod.stateField ? moduleStates[mod.stateField] : undefined}
                       onModuleStateJson={(json) => { if (mod.stateField) { localWriteTs.current = Date.now(); setModuleStates((prev) => ({ ...prev, [mod.stateField!]: json })); } }}
                       allPlayerNames={allPlayerNames}
@@ -1200,6 +1243,7 @@ export default function PresenterPage() {
                       key={mod.stateField || currentFase}
                       faseKey={currentFase}
                       sessionId={selectedSession.id}
+                      showId={showIdFromHeadings(selectedSession.headings)}
                       moduleStateJson={mod.stateField ? moduleStates[mod.stateField] : undefined}
                       onModuleStateJson={(json) => { if (mod.stateField) { localWriteTs.current = Date.now(); setModuleStates((prev) => ({ ...prev, [mod.stateField!]: json })); } }}
                       allPlayerNames={allPlayerNames}
@@ -1221,6 +1265,7 @@ export default function PresenterPage() {
                       key={mod.stateField || currentFase}
                       faseKey={currentFase}
                       sessionId={selectedSession.id}
+                      showId={showIdFromHeadings(selectedSession.headings)}
                       moduleStateJson={mod.stateField ? moduleStates[mod.stateField] : undefined}
                       onModuleStateJson={(json) => { if (mod.stateField) { localWriteTs.current = Date.now(); setModuleStates((prev) => ({ ...prev, [mod.stateField!]: json })); } }}
                       allPlayerNames={allPlayerNames}
@@ -1241,6 +1286,7 @@ export default function PresenterPage() {
                           key={mod.stateField || currentFase}
                           faseKey={currentFase}
                           sessionId={selectedSession.id}
+                          showId={showIdFromHeadings(selectedSession.headings)}
                           moduleStateJson={mod.stateField ? moduleStates[mod.stateField] : undefined}
                           onModuleStateJson={(json) => { if (mod.stateField) { localWriteTs.current = Date.now(); setModuleStates((prev) => ({ ...prev, [mod.stateField!]: json })); } }}
                           allPlayerNames={allPlayerNames}
@@ -1291,9 +1337,37 @@ export default function PresenterPage() {
     if (!selectedSession) return null;
 
     const playerNames = teamService.parsePlayerNames(selectedSession.playernames);
+    const savedVariant = safeJsonParse<{ _variant?: string }>(selectedSession.headings)?._variant;
+    const activeVariant = getShowVariant(savedVariant, typeof window !== 'undefined' ? window.location.hostname : undefined);
+    const showChoices: { id: ShowVariantId; label: string; description: string }[] = [
+      { id: 'standard', label: 'RankingNW', description: 'De klassieke Ranking show' },
+      { id: 'halloween', label: 'Halloween', description: 'Creepy Ranking' },
+      { id: 'christmas', label: 'Kerst', description: 'Merry Christmas Ranking' },
+    ];
 
     return (
       <div className="bg-white rounded-lg shadow-md p-6" style={{ fontFamily: 'Barlow Semi Condensed, sans-serif' }}>
+        <fieldset disabled={isSavingVariant} className="mb-6 border-b border-gray-200 pb-5" aria-describedby="show-selection-status">
+          <legend className="text-xl font-bold text-[#0A1752]">Kies je show</legend>
+          <p className="mt-1 text-sm text-gray-500">Kies de show voor deze sessie. Je keuze wordt automatisch opgeslagen.</p>
+          <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-3">
+            {showChoices.map(({ id, label, description }) => {
+              const selected = activeVariant.id === id;
+              return (
+                <label key={id} className={`relative flex items-center gap-3 rounded-xl border-2 p-4 transition-colors focus-within:ring-2 focus-within:ring-[#0A1752] focus-within:ring-offset-2 ${isSavingVariant ? 'cursor-wait opacity-60' : 'cursor-pointer'} ${selected ? 'border-[#0A1752] bg-[#0A1752]/5' : 'border-gray-200 bg-white hover:border-gray-400'}`}>
+                  <input type="radio" name="show-variant" value={id} checked={selected} onChange={() => handleSelectShowVariant(id)} className="sr-only" />
+                  <span className="text-3xl" aria-hidden="true">{SHOW_VARIANTS[id].badgeEmoji}</span>
+                  <span className="flex-1">
+                    <span className="block text-xl font-bold text-[#0A1752]">{label}</span>
+                    <span className="block text-sm text-gray-500">{description}</span>
+                  </span>
+                  {selected && <span className="text-sm font-bold text-[#0A1752]" aria-hidden="true">✓ Gekozen</span>}
+                </label>
+              );
+            })}
+          </div>
+          <p id="show-selection-status" role="status" aria-live="polite" className="mt-2 min-h-5 text-sm text-[#0A1752]">{variantSaveStatus}</p>
+        </fieldset>
         <div className="flex flex-wrap justify-between items-start gap-4 mb-6">
           <div className="flex flex-col gap-1">
             <div className="flex items-center gap-2">
@@ -1335,13 +1409,15 @@ export default function PresenterPage() {
             )}
             <button
               onClick={handleStartRankingGame}
-              className="bg-[#0A1752] text-white px-6 py-3 rounded-lg hover:bg-[#0A1752]/90 transition-colors font-bold text-lg"
+              disabled={isSavingVariant}
+              className="bg-[#0A1752] text-white px-6 py-3 rounded-lg hover:bg-[#0A1752]/90 transition-colors font-bold text-lg disabled:opacity-50 disabled:cursor-wait"
               style={{ fontFamily: 'Barlow Semi Condensed, sans-serif' }}
             >
               Start Ranking game
             </button>
             <button
               onClick={handleBackToList}
+              disabled={isSavingVariant}
               className="bg-gray-300 text-gray-700 px-4 py-2 rounded-lg hover:bg-gray-400 transition-colors"
               style={{ fontFamily: 'Barlow Semi Condensed, sans-serif' }}
             >

@@ -7,79 +7,20 @@ export interface EndgameCard {
   color?: string;
 }
 
-import { SHOW_FINALE_CARDS } from '../../../../show/content.ts';
-export { SHOW_FINALE_CARDS as ENDGAME_HALLOWEEN_CARDS };
+import { getFinaleCards, getShowPack, showMediaUrl } from '../../../../../rankingengine/packs.ts';
 
-// 8 Standard Endgame Cards with Munten measures
-export const ENDGAME_STANDARD_CARDS: EndgameCard[] = [
-  {
-    id: 'creatief',
-    name: 'Creatief',
-    image: '/endgame/creatief.webp',
-    line1: 'Jammer',
-    line2: 'jullie halveren',
-    color: '#5b215c',
-  },
-  {
-    id: 'doorzetter',
-    name: 'Doorzetter',
-    image: '/endgame/doorzetter.webp',
-    line1: 'Lekker',
-    line2: '5 munten extra',
-    color: '#5b215c',
-  },
-  {
-    id: 'wreed',
-    name: 'Wreed',
-    image: '/endgame/wreed.webp',
-    line1: 'Geef 1 munt',
-    line2: 'aan elk team',
-    color: '#5b215c',
-  },
-  {
-    id: 'beschermend',
-    name: 'Beschermend',
-    image: '/endgame/beschermend.webp',
-    line1: 'Krijg 1 munt',
-    line2: 'van elk team',
-    color: '#5b215c',
-  },
-  {
-    id: 'dapper',
-    name: 'Dapper',
-    image: '/endgame/dapper.webp',
-    line1: 'Lever',
-    line2: '3 munten in',
-    color: '#5b215c',
-  },
-  {
-    id: 'bedrieglijk',
-    name: 'Bedrieglijk',
-    image: '/endgame/bedriegelijk.webp',
-    line1: 'Lekker',
-    line2: 'jullie verdubbelen',
-    color: '#5b215c',
-  },
-  {
-    id: 'sinister',
-    name: 'Sinister',
-    image: '/endgame/sinister.webp',
-    line1: 'Lever',
-    line2: '7 munten in',
-    color: '#5b215c',
-  },
-  {
-    id: 'vreugdevol',
-    name: 'Vreugdevol',
-    image: '/endgame/vreugdevol.webp',
-    line1: 'Jullie',
-    line2: 'ver<span class="large-num">3</span>voudigen',
-    color: '#5b215c',
-  },
-];
+// Finale cards are show content: public/shows/<id>/show.json → "finaleCards".
+export const getEndgameCards = (showId?: string | null): EndgameCard[] => getFinaleCards(showId);
 
-// Active cards on Halloween branch
-export const ENDGAME_CARDS: EndgameCard[] = SHOW_FINALE_CARDS;
+// The finale intro video: the show's 20/01 media, else its trailer.
+export const getFinaleTrailerUrl = (showId?: string | null): string => {
+  const pack = getShowPack(showId);
+  return showMediaUrl(pack.headings['20/01']?.image || pack.trailer, pack.id);
+};
+
+// Fixed sets for preview pages
+export const ENDGAME_HALLOWEEN_CARDS: EndgameCard[] = getFinaleCards('halloween');
+export const ENDGAME_STANDARD_CARDS: EndgameCard[] = getFinaleCards('standard');
 
 export interface EndgameState {
   selectedCard: string | null;

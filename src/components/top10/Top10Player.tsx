@@ -18,19 +18,6 @@ interface Top10PlayerProps {
     onVote: (chosenPlayerId: string, chosenPlayerName: string) => void;
 }
 
-const TOP10_HEADINGS: Record<string, string> = {
-    '17/05': 'Je hebt een pijnlijke pukkel op je bil waar je niet bij kan. \n Wie mag hem voor je uitknijpen?',
-    '17/06': 'Wie denkt dat ie always gelijk heeft?',
-    '17/07': 'Wie zou meedoen [tegen betaling uiteraard] \n aan de naakte fotoshoot van het Perfecte Plaatje?',
-    '17/08': 'Wie is de grootste zuiplap van de familie?',
-    '17/09': 'Wie kan absoluut niet tegen kritiek?',
-    '17/10': 'Wie is de ideale schoonzoon of -dochter?',
-    '17/11': 'Wie maakt de allerlelijkste Selfies ?',
-    '17/12': 'Wie is het meest verslaafd aan Social Media?',
-    '17/13': 'Wie krijgt de meeste bekeuringen?',
-    '17/14': 'Jullie doen mee met Temptation Island. \n Wie heeft als eerste iemand tussen de lakens?',
-};
-
 export default function Top10Player({
     state,
     playerId,
@@ -42,10 +29,8 @@ export default function Top10Player({
     allPlayerNames,
     onVote,
 }: Top10PlayerProps) {
-    // Determine the active heading from hardcoded list or prop
-    const activeFase = state.currentFase || '';
-    const hardcodedHeading = TOP10_HEADINGS[activeFase];
-    const displayHeading = hardcodedHeading || propHeading;
+    // Heading comes from the session's show pack
+    const displayHeading = propHeading ? propHeading.replace(/\s*\/n\s*/gi, "\n") : propHeading;
     const [query, setQuery] = useState('');
     const [selected, setSelected] = useState<string | null>(null);
     const [submitted, setSubmitted] = useState(false);

@@ -1,8 +1,9 @@
 import PocketBase from 'pocketbase';
 import { resolveConfiguredPocketBaseUrl } from './pocketbaseUrl.mjs';
-import { resolveHalloweenMedia } from '../../Halloween/Code/media.mjs';
-import { DEFAULT_HEADINGS } from '../../Halloween/Code/headings.mjs';
-export { DEFAULT_HEADINGS };
+import { getShowPack, showIdFromHeadings, showMediaUrl, resolveAlias, DEFAULT_SHOW_ID } from '../../rankingengine/packs.ts';
+
+/** Default headings of the default show. Per-session defaults come from the session's show pack. */
+export const DEFAULT_HEADINGS = getShowPack(DEFAULT_SHOW_ID).headings;
 
 let pbClient: PocketBase | null = null;
 let motherfileRecordId: string | null = null;
@@ -68,7 +69,8 @@ export const motherfileService = {
     const media = rec.media || [];
     return Array.isArray(media) ? media : (media ? [media] : []);
   },
-  fileUrl: resolveHalloweenMedia
+  /** URL for a media name inside a show pack (showId from showIdFromHeadings). */
+  fileUrl: (fileName: string | null | undefined, showId?: string | null): string => showMediaUrl(fileName, showId)
 
 };
 
@@ -351,7 +353,8 @@ export const teamService = {
 
 // Fases Management Helper Functions
 export const faseService = {
-  // Parse DB headings and gracefully fall back to DEFAULT_HEADINGS if keys or images are empty
+  // Parse DB headings and fall back to the session's show pack for missing keys or empty images.
+  // The show is read from headings._variant (chosen in /pre-presenter or the presenter).
   parseHeadings: (headingsInput: string | Record<string, any>): Record<string, { heading: string; image?: string }> => {
     let rawDb: Record<string, any> = {};
     try {
@@ -364,69 +367,36 @@ export const faseService = {
       rawDb = {};
     }
 
-    // Merge the static defaults with the database overrides
+    const pack = getShowPack(showIdFromHeadings(rawDb));
     const merged: Record<string, { heading: string; image?: string }> = {};
 
-    // 1. Copy over all the defaults
-    for (const [key, val] of Object.entries(DEFAULT_HEADINGS)) {
+    // 1. The show's own headings and media
+    for (const [key, val] of Object.entries(pack.headings)) {
       merged[key] = { heading: val.heading, image: val.image || '' };
     }
 
-    // 2. Override with DB values ONLY if they actually hold user alterations
+    // 2. Session overrides (presenter edits)
     for (const [key, val] of Object.entries(rawDb)) {
       if (!val || typeof val !== 'object') continue;
 
-      // If the DB has an entry, initialize if missing
       if (!merged[key]) {
         merged[key] = { heading: val.heading || '', image: val.image || '' };
         continue;
       }
 
-      // Explicit overrides
       if (val.heading !== undefined) {
         merged[key].heading = val.heading;
       }
-      // ONLY overwrite the default image if the DB explicitly gives a strictly non-empty string.
-      // (This inherently fixes old databases where images were accidentally empty/broken strings)
-      if (val.image !== undefined && typeof val.image === 'string') {
-        let fixedImage = val.image.trim();
+      // Only a non-empty image replaces the show's default image.
+      if (typeof val.image === 'string' && val.image.trim()) {
+        let fixedImage = resolveAlias(pack, val.image.trim());
 
-        // Recover explicit defaults that were saved without extensions
-        const defaultImage = DEFAULT_HEADINGS[key]?.image;
-        if (defaultImage && typeof defaultImage === 'string') {
+        // Recover defaults that were saved without an extension
+        const defaultImage = pack.headings[key]?.image;
+        if (defaultImage) {
           const dropExt = (f: string) => f.replace(/\.[^/.]+$/, '').toLowerCase();
-          if (dropExt(fixedImage) === dropExt(defaultImage)) {
-            fixedImage = defaultImage;
-          }
+          if (dropExt(fixedImage) === dropExt(defaultImage)) fixedImage = defaultImage;
         }
-
-        // Auto-fix other specific legacy mapping names previously saved to DB
-        const extraMappings: Record<string, string> = {
-          'trailerzitten': 'TrailerZitten.mp4',
-          'trailerzit': 'TrailerZitten.mp4',
-          'trailertop3': 'TrailerTop3.mp4',
-          'trailerkrakende': 'KrakendeKarakters.mp4',
-          'trailertop10': 'Top10.mp4',
-          'teamnaam': 'RankingNaam.mp4',
-          'teamyell': 'RankingKreet.mp4',
-          'selfie': 'RankingSelfie.mp4',
-          'super': 'RankingSuperfoods.m4v',
-          'flirt': 'RankingFlirt.m4v',
-          'houseparty': 'RankingHouseparty.m4v',
-          'socials': 'RankingSocials.m4v',
-          'kleding': 'RankingKleding.m4v',
-          'all-in': 'All-In.m4v',
-          'sauna': 'RankingSauna.m4v',
-          'collega': 'RankingCollega.m4v',
-          'billen': 'RankingBillen.m4v',
-          'gat': 'RankingGat.m4v',
-          'teveel': 'RankingDrink.m4v',
-        };
-        if (extraMappings[fixedImage.toLowerCase()]) {
-          fixedImage = extraMappings[fixedImage.toLowerCase()];
-        }
-
-        // If the user explicitly cleared it or provided a value, respect it.
         merged[key].image = fixedImage;
       }
     }

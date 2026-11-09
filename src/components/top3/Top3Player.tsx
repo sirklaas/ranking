@@ -196,7 +196,7 @@ export default function Top3Player({
         {heading && (
           <div className="relative z-20 text-center px-6 pt-6 pb-2">
             <h1 className="text-white text-2xl leading-snug whitespace-pre-line" style={{ fontWeight: 300, textShadow: '0 2px 12px rgba(0,0,0,0.6)', animation: 'top3HeadIn 0.8s cubic-bezier(0.34,1.56,0.64,1) both' }}>
-              {heading}
+              {heading.replace(/\s*\/n\s*/gi, '\n')}
             </h1>
           </div>
         )}

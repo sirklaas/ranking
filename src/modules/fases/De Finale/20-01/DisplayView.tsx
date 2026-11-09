@@ -1,8 +1,7 @@
 "use client";
-import { SHOW_TRAILER_URL } from '@/show/content';
 import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import type { FaseCommonProps } from '@/types/fases';
-import { ENDGAME_CARDS, EndgameState, DEFAULT_ENDGAME_STATE } from './endgameData';
+import { getEndgameCards, getFinaleTrailerUrl, EndgameState, DEFAULT_ENDGAME_STATE } from './endgameData';
 import CodedEndgameReveal from '@/components/endgame/CodedEndgameReveal';
 import { ShowTrailerTitle } from '@/show/branding';
 import { ShowFinaleCard } from '@/show/branding';
@@ -12,8 +11,11 @@ const STORAGE_KEY = 'ranking_endgame_state';
 const DisplayView: React.FC<FaseCommonProps> = ({
   sessionId,
   moduleStateJson,
-  onModuleStateJson
+  onModuleStateJson,
+  showId,
 }) => {
+  const ENDGAME_CARDS = getEndgameCards(showId);
+  const SHOW_TRAILER_URL = getFinaleTrailerUrl(showId);
   // Parse state from props
   const parsedState = useMemo<EndgameState>(() => {
     if (!moduleStateJson) return DEFAULT_ENDGAME_STATE;

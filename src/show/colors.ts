@@ -1,1 +1,1 @@
-export { SHOW_CANVAS_COLORS } from '../../Halloween/Code/branding/colors';
+export { SHOW_CANVAS_COLORS } from '../../rankingengine/branding/colors';

@@ -15,18 +15,6 @@ interface Top3DisplayProps {
 
 const barlowFont = '"Barlow Semi Condensed", sans-serif';
 
-const TOP3_HEADINGS: Record<string, string> = {
-  '10/05': 'Wie wordt er echt heel erg snel verliefd',
-  '10/06': 'Wie is de ideale schoon- zoon of zus?',
-  '10/07': 'Je vliegtuig stort neer in de Andes. /n Wie eet je als eerste op ?',
-  '10/08': 'Wie zou je absoluut niet /n op je kinderen laten passen?',
-  '10/09': 'Wie heeft de meeste crypto\'s',
-  '10/10': 'Wie komt het vaakst te laat?',
-  '10/11': 'Wie zou er als eerste een account aanmaken /n op OnlyFans?',
-  '10/12': 'Wie moet je zeker geen geheim vertellen?',
-  '10/13': 'Wie zou je meenemen naar een parenclub?',
-};
-
 // Donut chart colors for top 3 + overigen
 const DONUT_COLORS = ['#FF1E1E', '#F5B800', '#3182CE', '#718096'];
 const DONUT_BG = 'rgba(255,255,255,0.08)';
@@ -360,7 +348,7 @@ export default function Top3Display({ state, heading, mediaUrl, faseKey }: Top3D
   const votedNames = state ? getVoterNames(state) : [];
   const [animateResults, setAnimateResults] = useState(false);
 
-  const displayHeading = (faseKey && TOP3_HEADINGS[faseKey]) || heading;
+  const displayHeading = heading;
 
   // Inject keyframe animations once
   useEffect(() => {

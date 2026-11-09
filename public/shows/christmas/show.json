@@ -1,0 +1,640 @@
+{
+  "id": "christmas",
+  "name": "Merry Christmas Ranking",
+  "emoji": "🎄",
+  "colors": {
+    "theme": "#ffc857",
+    "accent": "#ff2d86",
+    "glow": "rgba(255, 200, 87, 0.4)",
+    "background": "radial-gradient(ellipse at top, #3b0a1e 0%, #12030a 100%)"
+  },
+  "logo": "ranking_logo.webp",
+  "trailer": "TrailerTop3.mp4",
+  "headings": {
+    "01/00": {
+      "heading": "In welk team zit je?",
+      "image": ""
+    },
+    "01/01": {
+      "heading": "In welk team zit je?",
+      "image": ""
+    },
+    "01/02": {
+      "heading": "Wat is jouw naam?",
+      "image": ""
+    },
+    "01/03": {
+      "heading": "Wat is jouw naam?",
+      "image": ""
+    },
+    "01/04": {
+      "heading": "Wat wordt jullie Teamnaam?",
+      "image": "RankingNaam.mp4"
+    },
+    "01/05": {
+      "heading": "Wat wordt jullie Teamyell?",
+      "image": "RankingKreet.mp4"
+    },
+    "01/06": {
+      "heading": "Maak een selfie Video en zet die in de Photo App",
+      "image": "RankingSelfie.mp4"
+    },
+    "01/07": {
+      "heading": "Wie is jullie Teamleider?",
+      "image": ""
+    },
+    "02/00": {
+      "heading": "Tijd voor\nronde 2!",
+      "image": ""
+    },
+    "07/01": {
+      "heading": "Blijf staan als je het eens /n bent met de volgende stelling:",
+      "image": "TrailerZitten.mp4"
+    },
+    "07/05": {
+      "heading": "Superfoods /n Ik zweer erbij",
+      "image": "RankingSuperfoods.m4v"
+    },
+    "07/06": {
+      "heading": "Ik flirt soms /n om iets te krijgen",
+      "image": "RankingFlirt.m4v"
+    },
+    "07/07": {
+      "heading": "Houseparty /n Niks leukers dan",
+      "image": "RankingHouseparty.m4v"
+    },
+    "07/08": {
+      "heading": "Socials checken /n Het eerste wat ik doe",
+      "image": "RankingSocials.m4v"
+    },
+    "07/09": {
+      "heading": "Kleding /n Mijn hele salaris gaat op aan",
+      "image": "RankingKleding.m4v"
+    },
+    "07/10": {
+      "heading": "In een 'all-in' /n Ik zweer bij een vakantie",
+      "image": "All-In.m4v"
+    },
+    "07/11": {
+      "heading": "Sauna /n Ik vind dat zo vies",
+      "image": "RankingSauna.m4v"
+    },
+    "07/12": {
+      "heading": "Met een collega /n Heb ik weleens wat gehad",
+      "image": "RankingCollega.m4v"
+    },
+    "07/13": {
+      "heading": "Billen /n Ik val echt op",
+      "image": "RankingBillen.m4v"
+    },
+    "07/14": {
+      "heading": "Gat in mijn hand /n Ik heb een enorm",
+      "image": "RankingGat.m4v"
+    },
+    "07/15": {
+      "heading": "Teveel /n Ik drink nooit",
+      "image": "RankingDrink.m4v"
+    },
+    "10/01": {
+      "heading": "",
+      "image": "TrailerTop3.mp4"
+    },
+    "10/05": {
+      "heading": "Wie wordt er heel snel verliefd",
+      "image": "verliefd.webp"
+    },
+    "10/06": {
+      "heading": "Wie is de ideale schoonzoon of zus?",
+      "image": "schoonzoon.webp"
+    },
+    "10/07": {
+      "heading": "Vliegtuig neer in de Andes. Wie eet je eerst op?",
+      "image": "andes.webp"
+    },
+    "10/08": {
+      "heading": "Wie zou je niet op je kinderen laten passen?",
+      "image": "kinderen.webp"
+    },
+    "10/09": {
+      "heading": "Wie heeft de meeste crypto's",
+      "image": "crypto.webp"
+    },
+    "10/10": {
+      "heading": "Wie komt het vaakst te laat?",
+      "image": "cry.webp"
+    },
+    "10/11": {
+      "heading": "Wie maakt als eerste een OnlyFans account?",
+      "image": "only.webp"
+    },
+    "10/12": {
+      "heading": "Wie moet je zeker geen geheim vertellen?",
+      "image": "geheim.webp"
+    },
+    "10/13": {
+      "heading": "Wie neem je mee naar een parenclub?",
+      "image": "parenclub.webp"
+    },
+    "13/01": {
+      "heading": "Krakende Karakters",
+      "image": "KrakendeKarakters.mp4"
+    },
+    "13/02": {
+      "heading": "24 Goede Eigenschappen",
+      "image": ""
+    },
+    "13/03": {
+      "heading": "24 Minder Goede Eigenschappen",
+      "image": ""
+    },
+    "13/04": {
+      "heading": "Resultaten Goede Eigenschappen",
+      "image": ""
+    },
+    "13/05": {
+      "heading": "Resultaten Minder Goede Eigenschappen",
+      "image": ""
+    },
+    "17/01": {
+      "heading": "De Top 10",
+      "image": "Top10.mp4"
+    },
+    "17/02": {
+      "heading": "Kies iemand uit een ander team!",
+      "image": ""
+    },
+    "17/05": {
+      "heading": "Wie mag een pukkel op je bil uitknijpen?",
+      "image": "pukkel.webp"
+    },
+    "17/06": {
+      "heading": "Wie denkt altijd gelijk te hebben?",
+      "image": "right.webp"
+    },
+    "17/07": {
+      "heading": "Wie doet mee aan naakte fotoshoot?",
+      "image": "plaatje.webp"
+    },
+    "17/08": {
+      "heading": "Wie is de grootste zuiplap van de familie?",
+      "image": "40dagen.webp"
+    },
+    "17/09": {
+      "heading": "Wie kan absoluut niet tegen kritiek?",
+      "image": "verlies.webp"
+    },
+    "17/10": {
+      "heading": "Wie laat weleens een wind?",
+      "image": "echt.webp"
+    },
+    "17/11": {
+      "heading": "Wie maakt de lelijkste Selfies?",
+      "image": "selfie.webp"
+    },
+    "17/12": {
+      "heading": "Wie is meest verslaafd aan Social Media?",
+      "image": "socials.webp"
+    },
+    "17/13": {
+      "heading": "Wie heeft de grootste mond?",
+      "image": ""
+    },
+    "17/14": {
+      "heading": "Wie is de grootste drama queen?",
+      "image": ""
+    },
+    "20/01": {
+      "heading": "De Finale",
+      "image": "end.m4v"
+    }
+  },
+  "finaleCards": [
+    {
+      "id": "grinch",
+      "name": "De Grinch",
+      "image": "creatief.webp",
+      "line1": "Jammer",
+      "line2": "jullie halveren",
+      "color": "#ff2d86"
+    },
+    {
+      "id": "kerstman",
+      "name": "De Kerstman",
+      "image": "doorzetter.webp",
+      "line1": "Lekker",
+      "line2": "5 munten extra",
+      "color": "#ffc857"
+    },
+    {
+      "id": "engel",
+      "name": "Kerstengel",
+      "image": "wreed.webp",
+      "line1": "Geef 1 munt",
+      "line2": "aan elk team",
+      "color": "#36e4e8"
+    },
+    {
+      "id": "rudolph",
+      "name": "Rudolph",
+      "image": "beschermend.webp",
+      "line1": "Krijg 1 munt",
+      "line2": "van elk team",
+      "color": "#ff2d86"
+    },
+    {
+      "id": "sneeuwpop",
+      "name": "Sneeuwpop",
+      "image": "dapper.webp",
+      "line1": "Lever",
+      "line2": "3 munten in",
+      "color": "#ffc857"
+    },
+    {
+      "id": "scrooge",
+      "name": "Scrooge",
+      "image": "bedriegelijk.webp",
+      "line1": "Lekker",
+      "line2": "jullie verdubbelen",
+      "color": "#36e4e8"
+    },
+    {
+      "id": "feestganger",
+      "name": "Feestganger",
+      "image": "sinister.webp",
+      "line1": "Lever",
+      "line2": "7 munten in",
+      "color": "#ff2d86"
+    },
+    {
+      "id": "chefkok",
+      "name": "Chefkok",
+      "image": "vreugdevol.webp",
+      "line1": "Jullie",
+      "line2": "ver<span class=\"large-num\">3</span>voudigen",
+      "color": "#ffc857"
+    }
+  ],
+  "aliases": {
+    "teamnaam": "RankingNaam.mp4",
+    "teamyell": "RankingKreet.mp4",
+    "selfie": "RankingSelfie.mp4",
+    "super": "RankingSuperfoods.m4v",
+    "flirt": "RankingFlirt.m4v",
+    "houseparty": "RankingHouseparty.m4v",
+    "socials": "RankingSocials.m4v",
+    "kleding": "RankingKleding.m4v",
+    "all-in": "All-In.m4v",
+    "sauna": "RankingSauna.m4v",
+    "collega": "RankingCollega.m4v",
+    "billen": "RankingBillen.m4v",
+    "gat": "RankingGat.m4v",
+    "teveel": "RankingDrink.m4v",
+    "trailerzit": "TrailerZitten.mp4",
+    "trailerzitten": "TrailerZitten.mp4",
+    "trailertop3": "TrailerTop3.mp4",
+    "trailerkrakende": "KrakendeKarakters.mp4",
+    "trailertop10": "Top10.mp4"
+  },
+  "krakende": {
+    "positive": [
+      {
+        "id": "p01",
+        "nl": "Kerstig knuffelbaar",
+        "en": "Christmassy Cuddly",
+        "line1": "Kerstig",
+        "line2": "knuffelbaar"
+      },
+      {
+        "id": "p02",
+        "nl": "Sprankelend sfeervol",
+        "en": "Sparklingly Festive",
+        "line1": "Sprankelend",
+        "line2": "sfeervol"
+      },
+      {
+        "id": "p03",
+        "nl": "Gezellig gul",
+        "en": "Cosily Generous",
+        "line1": "Gezellig",
+        "line2": "gul"
+      },
+      {
+        "id": "p04",
+        "nl": "Feestelijk fantastisch",
+        "en": "Festively Fantastic",
+        "line1": "Feestelijk",
+        "line2": "fantastisch"
+      },
+      {
+        "id": "p05",
+        "nl": "Hartverwarmend hilarisch",
+        "en": "Heartwarmingly Hilarious",
+        "line1": "Hartverwarmend",
+        "line2": "hilarisch"
+      },
+      {
+        "id": "p06",
+        "nl": "Sneeuwwit schattig",
+        "en": "Snow-White Adorable",
+        "line1": "Sneeuwwit",
+        "line2": "schattig"
+      },
+      {
+        "id": "p07",
+        "nl": "Rendierachtig razendsnel",
+        "en": "Reindeer Fast",
+        "line1": "Rendierachtig",
+        "line2": "razendsnel"
+      },
+      {
+        "id": "p08",
+        "nl": "Engelachtig eerlijk",
+        "en": "Angelically Honest",
+        "line1": "Engelachtig",
+        "line2": "eerlijk"
+      },
+      {
+        "id": "p09",
+        "nl": "Glinsterend grappig",
+        "en": "Glitteringly Funny",
+        "line1": "Glinsterend",
+        "line2": "grappig"
+      },
+      {
+        "id": "p10",
+        "nl": "Kaarslicht kalm",
+        "en": "Candlelit Calm",
+        "line1": "Kaarslicht",
+        "line2": "kalm"
+      },
+      {
+        "id": "p11",
+        "nl": "Cadeau creatief",
+        "en": "Gift-Wrapping Creative",
+        "line1": "Cadeau",
+        "line2": "creatief"
+      },
+      {
+        "id": "p12",
+        "nl": "Mistletoe magnetisch",
+        "en": "Mistletoe Magnetic",
+        "line1": "Mistletoe",
+        "line2": "magnetisch"
+      },
+      {
+        "id": "p13",
+        "nl": "Hulstachtig hulpvaardig",
+        "en": "Holly Helpful",
+        "line1": "Hulstachtig",
+        "line2": "hulpvaardig"
+      },
+      {
+        "id": "p14",
+        "nl": "Sterrenstralend slim",
+        "en": "Star-Bright Smart",
+        "line1": "Sterrenstralend",
+        "line2": "slim"
+      },
+      {
+        "id": "p15",
+        "nl": "Wollig warm",
+        "en": "Woolly Warm",
+        "line1": "Wollig",
+        "line2": "warm"
+      },
+      {
+        "id": "p16",
+        "nl": "Elfachtig energiek",
+        "en": "Elfishly Energetic",
+        "line1": "Elfachtig",
+        "line2": "energiek"
+      },
+      {
+        "id": "p17",
+        "nl": "Dennenboom dapper",
+        "en": "Fir-Tree Brave",
+        "line1": "Dennenboom",
+        "line2": "dapper"
+      },
+      {
+        "id": "p18",
+        "nl": "Fonkelend feestbeest",
+        "en": "Twinkling Party Animal",
+        "line1": "Fonkelend",
+        "line2": "feestbeest"
+      },
+      {
+        "id": "p19",
+        "nl": "Sexueel Actief",
+        "en": "Sexually Active",
+        "line1": "Sexueel Actief",
+        "line2": ""
+      },
+      {
+        "id": "p20",
+        "nl": "Glühwein gezellig",
+        "en": "Mulled-Wine Cosy",
+        "line1": "Glühwein",
+        "line2": "gezellig"
+      },
+      {
+        "id": "p21",
+        "nl": "Peperkoek positief",
+        "en": "Gingerbread Positive",
+        "line1": "Peperkoek",
+        "line2": "positief"
+      },
+      {
+        "id": "p22",
+        "nl": "Zuurstok zoet",
+        "en": "Candy-Cane Sweet",
+        "line1": "Zuurstok",
+        "line2": "zoet"
+      },
+      {
+        "id": "p23",
+        "nl": "Sneeuwvlok speels",
+        "en": "Snowflake Playful",
+        "line1": "Sneeuwvlok",
+        "line2": "speels"
+      },
+      {
+        "id": "p24",
+        "nl": "Winters wonderlijk",
+        "en": "Wintery Wonderful",
+        "line1": "Winters",
+        "line2": "wonderlijk"
+      }
+    ],
+    "negative": [
+      {
+        "id": "n01",
+        "nl": "Kerstig kribbig",
+        "en": "Christmassy Cranky",
+        "line1": "Kerstig",
+        "line2": "kribbig"
+      },
+      {
+        "id": "n02",
+        "nl": "Grinchachtig gierig",
+        "en": "Grinch-like Stingy",
+        "line1": "Grinchachtig",
+        "line2": "gierig"
+      },
+      {
+        "id": "n03",
+        "nl": "Scroogeachtig schriel",
+        "en": "Scrooge-like Miserly",
+        "line1": "Scroogeachtig",
+        "line2": "schriel"
+      },
+      {
+        "id": "n04",
+        "nl": "Sneeuwpopachtig stijf",
+        "en": "Snowman Stiff",
+        "line1": "Sneeuwpopachtig",
+        "line2": "stijf"
+      },
+      {
+        "id": "n05",
+        "nl": "IJskoud ijdel",
+        "en": "Ice-Cold Vain",
+        "line1": "IJskoud",
+        "line2": "ijdel"
+      },
+      {
+        "id": "n06",
+        "nl": "Kalkoenachtig kakelend",
+        "en": "Turkey Cackling",
+        "line1": "Kalkoenachtig",
+        "line2": "kakelend"
+      },
+      {
+        "id": "n07",
+        "nl": "Rendierachtig recalcitrant",
+        "en": "Reindeer Rebellious",
+        "line1": "Rendierachtig",
+        "line2": "recalcitrant"
+      },
+      {
+        "id": "n08",
+        "nl": "Cadeau chagrijnig",
+        "en": "Gift Grumpy",
+        "line1": "Cadeau",
+        "line2": "chagrijnig"
+      },
+      {
+        "id": "n09",
+        "nl": "Glühwein grenzeloos",
+        "en": "Mulled-Wine Unhinged",
+        "line1": "Glühwein",
+        "line2": "grenzeloos"
+      },
+      {
+        "id": "n10",
+        "nl": "Diner dramatisch",
+        "en": "Dinner-Table Dramatic",
+        "line1": "Diner",
+        "line2": "dramatisch"
+      },
+      {
+        "id": "n11",
+        "nl": "Lichtjes lui",
+        "en": "Fairy-Light Lazy",
+        "line1": "Lichtjes",
+        "line2": "lui"
+      },
+      {
+        "id": "n12",
+        "nl": "Bevroren Bitch",
+        "en": "Frozen Bitch",
+        "line1": "Bevroren",
+        "line2": "Bitch"
+      },
+      {
+        "id": "n13",
+        "nl": "Hulstachtig hatelijk",
+        "en": "Holly Spiteful",
+        "line1": "Hulstachtig",
+        "line2": "hatelijk"
+      },
+      {
+        "id": "n14",
+        "nl": "Kerstbal kinderachtig",
+        "en": "Bauble Childish",
+        "line1": "Kerstbal",
+        "line2": "kinderachtig"
+      },
+      {
+        "id": "n15",
+        "nl": "Engelachtig egoïstisch",
+        "en": "Angelically Selfish",
+        "line1": "Engelachtig",
+        "line2": "egoïstisch"
+      },
+      {
+        "id": "n16",
+        "nl": "Sneeuwvlok saai",
+        "en": "Snowflake Boring",
+        "line1": "Sneeuwvlok",
+        "line2": "saai"
+      },
+      {
+        "id": "n17",
+        "nl": "Mistletoe manipulatief",
+        "en": "Mistletoe Manipulative",
+        "line1": "Mistletoe",
+        "line2": "manipulatief"
+      },
+      {
+        "id": "n18",
+        "nl": "Bah-humbug brutaal",
+        "en": "Bah-Humbug Rude",
+        "line1": "Bah-humbug",
+        "line2": "brutaal"
+      },
+      {
+        "id": "n19",
+        "nl": "Peperkoek prikkelbaar",
+        "en": "Gingerbread Irritable",
+        "line1": "Peperkoek",
+        "line2": "prikkelbaar"
+      },
+      {
+        "id": "n20",
+        "nl": "Schranzend schaamteloos",
+        "en": "Shamelessly Gluttonous",
+        "line1": "Schranzend",
+        "line2": "schaamteloos"
+      },
+      {
+        "id": "n21",
+        "nl": "Familiedrama fanatiek",
+        "en": "Family-Drama Fanatic",
+        "line1": "Familiedrama",
+        "line2": "fanatiek"
+      },
+      {
+        "id": "n22",
+        "nl": "Ondankbaar onuitstaanbaar",
+        "en": "Ungratefully Unbearable",
+        "line1": "Ondankbaar",
+        "line2": "onuitstaanbaar"
+      },
+      {
+        "id": "n23",
+        "nl": "Stout sexverslaafd",
+        "en": "Naughty Sex-Addicted",
+        "line1": "Stout",
+        "line2": "sexverslaafd"
+      },
+      {
+        "id": "n24",
+        "nl": "Kerstkater kreunend",
+        "en": "Christmas-Hangover Moaning",
+        "line1": "Kerstkater",
+        "line2": "kreunend"
+      }
+    ]
+  }
+}

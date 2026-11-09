@@ -9,6 +9,7 @@ export interface FaseCommonProps {
   onModuleStateJson?: (json: string) => void; // callback to update module state locally
   heading?: string;                   // current heading text for this fase
   mediaUrl?: string;                  // resolved media URL for this fase
+  showId?: string;                    // chosen show pack (public/shows/<id>)
   allPlayerNames?: string[];          // all player names from session
   playerInfo?: {                      // current player info (for PlayerView)
     playerId: string;
