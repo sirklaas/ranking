@@ -50,7 +50,12 @@
     },
     "07/01": {
       "heading": "Blijf staan als je het eens /n bent met de volgende stelling:",
-      "image": "TrailerZitten.mp4"
+      "image": "TrailerLogo.mp4",
+      "roundTitle": {
+        "label": "Ranking the Starzzz",
+        "title": "Zitten & Staan",
+        "subtitle": "Even lekker opwarmen"
+      }
     },
     "07/05": {
       "heading": "Superfoods /n Ik zweer erbij",
@@ -197,7 +202,12 @@
     },
     "10/01": {
       "heading": "",
-      "image": "TrailerTop3.mp4"
+      "image": "TrailerLogo.mp4",
+      "roundTitle": {
+        "label": "Ranking the Starzzz",
+        "title": "De Top 3",
+        "subtitle": "Only the Best"
+      }
     },
     "10/05": {
       "heading": "Wie wordt er heel snel verliefd",
@@ -237,7 +247,12 @@
     },
     "13/01": {
       "heading": "Krakende Karakters",
-      "image": "KrakendeKarakters.mp4"
+      "image": "TrailerLogo.mp4",
+      "roundTitle": {
+        "label": "Ranking the Starzzz",
+        "title": "Krakende Karakters",
+        "subtitle": "Hoe kom je hier doorheen?"
+      }
     },
     "13/02": {
       "heading": "24 Goede Eigenschappen",
@@ -257,7 +272,12 @@
     },
     "17/01": {
       "heading": "De Top 10",
-      "image": "Top10.mp4"
+      "image": "TrailerLogo.mp4",
+      "roundTitle": {
+        "label": "Ranking the Starzzz",
+        "title": "De Top 10",
+        "subtitle": "Aan elke vinger een"
+      }
     },
     "17/02": {
       "heading": "Kies iemand uit een ander team!",
@@ -741,5 +761,6 @@
   "motionTitles": {
     "font": "Anton",
     "soundtrack": "zitten-soundtrack.m4a"
-  }
+  },
+  "roundTitleMusic": "TrailerTitle.m4a"
 }

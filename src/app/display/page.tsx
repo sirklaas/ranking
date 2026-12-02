@@ -1,6 +1,7 @@
 'use client';
 
-import { showIdFromHeadings, getShowPack, getMotionTitle } from '../../../rankingengine/packs.ts';
+import { showIdFromHeadings, getShowPack, getMotionTitle, getRoundTitle } from '../../../rankingengine/packs.ts';
+import RoundTitleSequence from '@/components/common/RoundTitleSequence';
 import MotionTitlePlayer from '@/components/motion/MotionTitlePlayer';
 import { useSyncActiveShow } from '../../../rankingengine/activeShow.ts';
 import React, { useState, useEffect, useCallback, useRef } from 'react';
@@ -94,6 +95,10 @@ export default function DisplayPage() {
   const [error, setError] = useState<string | null>(null);
   const [gameCode, setGameCode] = useState<string>('');
   const [playbackWarning, setPlaybackWarning] = useState<string | null>(null);
+  // Fase whose logo trailer has finished, so its round title is showing
+  const [roundTitleFase, setRoundTitleFase] = useState<string | null>(null);
+  // Re-entering a round replays its trailer before the title
+  useEffect(() => { setRoundTitleFase(null); }, [currentSession?.current_fase]);
   const [sessionMismatchId, setSessionMismatchId] = useState<string | null>(null);
   const [currentMedia, setCurrentMedia] = useState<
     | null
@@ -539,6 +544,9 @@ export default function DisplayPage() {
   console.log(`[Display ${APP_VERSION}] Falling through to media overlay for fase`, currentSession?.current_fase);
   // Coded motion-graphic title instead of the fase video (display is silent; sound plays on the presenter)
   const motionTitle = getMotionTitle(activeShowId, currentSession?.current_fase);
+  // Round opener: shared logo trailer, then the round title built in code
+  const roundTitle = getRoundTitle(activeShowId, currentSession?.current_fase);
+  const showRoundTitle = !!roundTitle && roundTitleFase === currentSession?.current_fase;
   return (
     <div className={`min-h-screen relative overflow-hidden ${isCreepy ? 'bg-[#07060a] bg-gradient-to-br from-[#0c0817] via-[#140822] to-[#1a0802] text-white' : 'bg-gradient-to-br from-yellow-400 via-pink-500 to-purple-600'}`} style={{ fontFamily: 'Barlow Semi Condensed, sans-serif' }}>
       <style dangerouslySetInnerHTML={{ __html: `
@@ -571,6 +579,9 @@ export default function DisplayPage() {
                 src={currentMedia.url}
                 className="relative w-full h-full object-contain"
                 freezeBeforeEnd={0.5}
+                onFrozen={() => {
+                  if (roundTitle) setRoundTitleFase(currentSession?.current_fase || null);
+                }}
                 onPlaying={() => {
                   setPlaybackWarning(null);
                   broadcastMediaAlert({
@@ -593,6 +604,9 @@ export default function DisplayPage() {
                   });
                 }}
                 onError={(detail) => {
+                  // No trailer video left to try: go straight to the round title
+                  const willRetry = !!currentMedia.fallbackLocalUrl && currentMedia.url !== currentMedia.fallbackLocalUrl;
+                  if (roundTitle && !willRetry) setRoundTitleFase(currentSession?.current_fase || null);
                   const msg = detail || `Media kon niet geladen worden op Display: ${currentMedia.name} (controleer MacBook Media Helper)`;
                   setPlaybackWarning(msg);
                   broadcastMediaAlert({
@@ -609,6 +623,14 @@ export default function DisplayPage() {
                   );
                 }}
               />
+              {roundTitle && showRoundTitle && (
+                <RoundTitleSequence
+                  key={currentSession?.current_fase}
+                  label={roundTitle.label}
+                  title={roundTitle.title}
+                  subtitle={roundTitle.subtitle}
+                />
+              )}
             </>
           ) : (
             <img
@@ -637,7 +659,7 @@ export default function DisplayPage() {
             </div>
           )}
           {/* Heading overlay: animated spooky overlay for trailers (xx/01), top center for normal fases */}
-          {currentSession?.current_fase?.endsWith('/01') ? (
+          {roundTitle ? null : currentSession?.current_fase?.endsWith('/01') ? (
             <ShowTrailerTitle
               faseKey={currentSession.current_fase}
               customHeading={faseService.parseHeadings(currentSession?.headings || '{}')[currentSession.current_fase]?.heading}

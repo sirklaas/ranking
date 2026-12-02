@@ -20,6 +20,19 @@ export interface ShowHeading {
   particles?: string[];
   /** Render this fase as a coded motion-graphic title ("B" Gameshow / "C" Night) instead of its video. */
   motion?: 'B' | 'C';
+  /**
+   * Round opener: the show's shared logo trailer (`image`) plays, then this title is built in code
+   * and holds until the presenter moves on. The trailer file is fixed by the pack (session edits can't swap it).
+   */
+  roundTitle?: ShowRoundTitle;
+}
+
+export interface ShowRoundTitle {
+  /** Small line above the title, e.g. "Ranking the Starzzz". */
+  label: string;
+  title: string;
+  /** Line under the title, e.g. "Even lekker opwarmen". */
+  subtitle?: string;
 }
 
 export interface ShowFinaleCard {
@@ -44,6 +57,8 @@ export interface ShowPack {
   endCard?: string;
   /** Coded motion-graphic titles: font and soundtrack (file in media/). */
   motionTitles?: { font: string; soundtrack: string };
+  /** Music that plays on the presenter under a round title (continues the logo trailer's soundtrack). */
+  roundTitleMusic?: string;
   headings: Record<string, ShowHeading>;
   finaleCards: ShowFinaleCard[];
   /** Old media names that sessions may still have saved, mapped to files in this pack. */
@@ -140,7 +155,7 @@ export function getFinaleCards(showId?: string | null): ShowFinaleCard[] {
 /** Every media URL a show uses — for preloading before the show. */
 export function listShowMedia(showId?: string | null): string[] {
   const pack = getShowPack(showId);
-  const names = new Set<string>([pack.logo, pack.trailer, pack.endCard ?? '', pack.motionTitles?.soundtrack ?? '']);
+  const names = new Set<string>([pack.logo, pack.trailer, pack.endCard ?? '', pack.motionTitles?.soundtrack ?? '', pack.roundTitleMusic ?? '']);
   for (const h of Object.values(pack.headings)) if (h.image) names.add(h.image);
   for (const c of pack.finaleCards) names.add(c.image);
   return [...names].filter(Boolean).map((n) => showMediaUrl(n, pack.id));
@@ -173,5 +188,17 @@ export function getMotionTitle(showId: string | null | undefined, faseKey: strin
     particles: h.particles ?? [],
     font: pack.motionTitles.font,
     soundtrackUrl: showMediaUrl(pack.motionTitles.soundtrack, pack.id),
+  };
+}
+
+/** Round-opener title for a fase (shown after the logo trailer), or null when the fase has none. */
+export function getRoundTitle(showId: string | null | undefined, faseKey: string | null | undefined) {
+  if (!faseKey) return null;
+  const pack = getShowPack(showId);
+  const h = pack.headings[faseKey];
+  if (!h?.roundTitle) return null;
+  return {
+    ...h.roundTitle,
+    musicUrl: pack.roundTitleMusic ? showMediaUrl(pack.roundTitleMusic, pack.id) : '',
   };
 }

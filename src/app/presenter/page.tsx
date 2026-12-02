@@ -1,5 +1,6 @@
 'use client';
-import { showIdFromHeadings, headingsForShow, getMotionTitle, listShowPacks } from '../../../rankingengine/packs.ts';
+import { showIdFromHeadings, headingsForShow, getMotionTitle, getRoundTitle, listShowPacks } from '../../../rankingengine/packs.ts';
+import RoundTitleSequence from '@/components/common/RoundTitleSequence';
 import MotionTitlePlayer from '@/components/motion/MotionTitlePlayer';
 import { useSyncActiveShow } from '../../../rankingengine/activeShow.ts';
 import React, { useState, useEffect, useCallback, useRef, useMemo } from 'react';
@@ -61,6 +62,12 @@ export default function PresenterPage() {
   const mediaOrigin = useDisplayMediaOrigin();
   const [windowFocused, setWindowFocused] = useState(true);
   const [mediaErrorWarning, setMediaErrorWarning] = useState<string | null>(null);
+  // Fase whose logo trailer has finished, so its round title (with music) is showing
+  const [roundTitleFase, setRoundTitleFase] = useState<string | null>(null);
+  // Where the logo trailer stopped, so the title music continues from exactly there
+  const roundTitleStartAt = useRef(0);
+  // Re-entering a round replays its trailer before the title
+  useEffect(() => { setRoundTitleFase(null); }, [currentFase]);
   const [showDashboard, setShowDashboard] = useState(false);
   const health = useHealth(selectedSession?.id, currentView === 'game');
   const [liveZittenTally, setLiveZittenTally] = useState<{ red: number; blue: number; total: number }>({ red: 0, blue: 0, total: 0 });
@@ -1320,6 +1327,12 @@ export default function PresenterPage() {
       const media = getMediaForFase(currentFase);
       const headingText = getHeadingsSource()[currentFase]?.heading || `Fase ${currentFase}`;
       const motion = getMotionTitle(showIdFromHeadings(selectedSession.headings), currentFase);
+      const roundTitle = getRoundTitle(showIdFromHeadings(selectedSession.headings), currentFase);
+      const startRoundTitle = (stoppedAt = 0) => {
+        if (!roundTitle || roundTitleFase === currentFase) return;
+        roundTitleStartAt.current = stoppedAt;
+        setRoundTitleFase(currentFase);
+      };
       const audioToggle = (
       <button
         type="button"
@@ -1441,13 +1454,26 @@ export default function PresenterPage() {
                       const vid = e.currentTarget;
                       if (vid.duration > 2 && vid.duration - vid.currentTime < 0.5 && !vid.paused) {
                         vid.pause();
+                        startRoundTitle(vid.currentTime);
                       }
                     }}
-                    onEnded={(e) => { e.currentTarget.pause(); }}
+                    onEnded={(e) => { e.currentTarget.pause(); startRoundTitle(e.currentTarget.currentTime); }}
                     onError={() => {
+                      startRoundTitle(7); // no trailer: music from where the title begins (end of the 7.5 s logo trailer)
                       setMediaErrorWarning(`Video kon niet geladen worden in Presenter: ${media.name} (controleer MacBook Media Helper)`);
                     }}
                   />
+                  {roundTitle && roundTitleFase === currentFase && (
+                    <RoundTitleSequence
+                      key={currentFase}
+                      label={roundTitle.label}
+                      title={roundTitle.title}
+                      subtitle={roundTitle.subtitle}
+                      musicUrl={roundTitle.musicUrl ? resolveDisplayMedia(roundTitle.musicUrl, mediaOrigin) : ''}
+                      musicStartAt={roundTitleStartAt.current}
+                      withAudio={presenterAudio}
+                    />
+                  )}
                   {audioToggle}
                 </>
               ) : media?.type === 'image' && media.path ? (

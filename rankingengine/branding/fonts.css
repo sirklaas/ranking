@@ -221,3 +221,21 @@
   --show-glow-rgb: 255, 117, 24;
   --show-highlight-rgb: 249, 115, 22;
 }
+
+/* Montserrat (SIL Open Font License) — label line of the classic round titles */
+@font-face {
+  font-family: 'Montserrat';
+  src: url('/fonts/montserrat/Montserrat-Medium.woff') format('woff');
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+}
+
+/* Baloo (SIL Open Font License) — main title of the classic round titles */
+@font-face {
+  font-family: 'Baloo';
+  src: url('/fonts/baloo/Baloo-Regular.woff') format('woff');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}

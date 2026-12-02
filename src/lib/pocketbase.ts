@@ -388,6 +388,8 @@ export const faseService = {
         merged[key].heading = val.heading;
       }
       // Only a non-empty image replaces the show's default image.
+      // Round openers always use the pack's shared logo trailer (old sessions saved per-round trailers).
+      if (pack.headings[key]?.roundTitle) continue;
       if (typeof val.image === 'string' && val.image.trim()) {
         let fixedImage = resolveAlias(pack, val.image.trim());
 
