@@ -12,6 +12,7 @@ import { FASES, findFaseModule } from '@/modules/fases';
 import { safeJsonStr } from '@/lib/jsonUtils';
 import { useSingleFlightPoll } from '@/lib/useSingleFlightPoll';
 import { buildUniversalPhotoAppUrl } from '@/lib/photoAppUrl';
+import { isDiyJoinMode } from '@/lib/diyJoinCore.mjs';
 
 const APP_VERSION = 'v9.4.54';
 
@@ -155,7 +156,11 @@ export default function PlayerPage() {
   const [joinStatus, setJoinStatus] = useState<'idle' | 'sending' | 'saved' | 'failed'>('idle');
   const [pendingJoinName, setPendingJoinName] = useState<string | null>(null);
   const [joinError, setJoinError] = useState<string | null>(null);
+  const [diyNameInput, setDiyNameInput] = useState('');
+  const [diyDuplicate, setDiyDuplicate] = useState<{ existingName: string; existingTeam: number } | null>(null);
+  const [diySuffix, setDiySuffix] = useState('');
   const lastJoinReconcileRef = useRef<number>(0);
+  const isDiyMode = isDiyJoinMode(currentSession);
   const [mobileDataAcked, setMobileDataAcked] = useState<boolean>(false);
   const [connectionStatus, setConnectionStatus] = useState<'ok' | 'stale' | 'offline'>('ok');
   const lastEtagRef = useRef<string>('');
@@ -335,7 +340,9 @@ export default function PlayerPage() {
       }
 
       // Load real player from localStorage (skipped on 01/01 so phone always starts fresh)
-      const isFase0101 = currentSession?.current_fase === '01/01';
+      const isFase0101 =
+        currentSession?.current_fase === '01/01' &&
+        (!isDiyMode || !String(currentSession?.playernames || '').trim());
       if (isFase0101) {
         try {
           localStorage.removeItem(getPlayerStorageKey('rankingPlayerData'));
@@ -379,19 +386,24 @@ export default function PlayerPage() {
   useEffect(() => {
     if (!currentSession || typeof window === 'undefined') return;
 
-    // Auto-clear player data whenever on 01/01
-    if (currentSession.current_fase === '01/01') {
+    // Auto-clear player data whenever on 01/01 (in DIY mode, only clear if the presenter wiped playernames)
+    const shouldClearOn0101 =
+      currentSession.current_fase === '01/01' &&
+      (!isDiyMode || !String(currentSession.playernames || '').trim());
+    if (shouldClearOn0101) {
       try {
         localStorage.removeItem(getPlayerStorageKey('rankingPlayerData'));
         localStorage.removeItem('krakende_pos_choice');
         localStorage.removeItem('krakende_neg_choice');
         localStorage.removeItem('me_player_data');
       } catch (e) {}
-      if (currentPhase === 'complete') {
+      if (currentPhase === 'complete' || selectedPlayerName) {
         setTeamNumber('');
         setSelectedPlayerName('');
         setTeamMembers([]);
         setShowTeamInfo(false);
+        setJoinStatus('idle');
+        setDiyDuplicate(null);
         setCurrentPhase('team');
       }
     }
@@ -750,6 +762,104 @@ export default function PlayerPage() {
     }
   }, [currentSession, teamNumber, selectedPlayerName, votedTeamLeader]);
 
+  const handleDiySubmit = async (rawName: string, allowExisting = false) => {
+    if (joinStatus === 'sending') return;
+    const trimmed = rawName.trim();
+    if (trimmed.length < 2) {
+      setJoinStatus('failed');
+      setPendingJoinName(trimmed);
+      setJoinError('Vul minstens 2 letters in voor je naam.');
+      return;
+    }
+    if (!currentSession?.id) {
+      setJoinStatus('failed');
+      setPendingJoinName(trimmed);
+      setJoinError('Geen actieve show-sessie gevonden. Probeer opnieuw.');
+      return;
+    }
+
+    setJoinStatus('sending');
+    setPendingJoinName(trimmed);
+    setJoinError(null);
+    setDiyDuplicate(null);
+
+    const maxAttempts = 2;
+    let lastError = 'Verbinding met show-server mislukt.';
+
+    for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 8000);
+      try {
+        const res = await fetch('/api/session-state', {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          signal: controller.signal,
+          body: JSON.stringify({
+            id: currentSession.id,
+            action: 'diy_join_player',
+            playerName: trimmed,
+            allowExisting,
+          }),
+        });
+        clearTimeout(timeoutId);
+
+        const json = await res.json().catch(() => ({}));
+        if (res.status === 409 && json?.duplicate) {
+          setDiyDuplicate({
+            existingName: String(json.existingName || trimmed),
+            existingTeam: Number(json.existingTeam) || 1,
+          });
+          setDiySuffix('');
+          setJoinStatus('idle');
+          setPendingJoinName(null);
+          setJoinError(null);
+          return;
+        }
+
+        if (res.ok && json?.success !== false && json?.playerName && json?.teamNumber) {
+          const assignedTeam = String(json.teamNumber);
+          const confirmedName = String(json.playerName);
+          const savedStr = localStorage.getItem(getPlayerStorageKey('rankingPlayerData'));
+          let existing = {};
+          try { existing = JSON.parse(savedStr || '{}'); } catch {}
+          const data = {
+            ...existing,
+            teamNumber: assignedTeam,
+            playerName: confirmedName,
+          };
+          setPlayerData(data as any);
+          localStorage.setItem(getPlayerStorageKey('rankingPlayerData'), JSON.stringify(data));
+          setTeamNumber(assignedTeam);
+          setSelectedPlayerName(confirmedName);
+          setJoinStatus('saved');
+          setPendingJoinName(null);
+          setJoinError(null);
+          setDiyDuplicate(null);
+          setCurrentPhase('name');
+          return;
+        }
+
+        lastError = json?.error || `Serverfout (${res.status})`;
+        if (res.status >= 400 && res.status < 500 && res.status !== 408 && res.status !== 429) {
+          break;
+        }
+      } catch (err: unknown) {
+        clearTimeout(timeoutId);
+        lastError =
+          (err as { name?: string })?.name === 'AbortError'
+            ? 'Time-out (trage verbinding). Tik op opnieuw.'
+            : 'Geen verbinding met de show-server.';
+      }
+
+      if (attempt + 1 < maxAttempts) {
+        await new Promise((resolve) => setTimeout(resolve, 700));
+      }
+    }
+
+    setJoinStatus('failed');
+    setJoinError(lastError);
+  };
+
   const handleNameSelection = async (name: string) => {
     if (joinStatus === 'sending') return;
     if (!currentSession?.id) {
@@ -1060,8 +1170,110 @@ export default function PlayerPage() {
           />
         </div>
 
-        {/* Sections 6-12: Team Selection Buttons & Actions */}
-        {currentPhase === 'team' && (
+        {/* Pub-style DIY Name Entry (when show has no Excel roster or DIY mode is enabled) */}
+        {isDiyMode && !selectedPlayerName && (currentPhase === 'team' || currentPhase === 'name') && (
+          <div className="row-span-7 flex flex-col items-center justify-center px-4 py-2 gap-4 text-center">
+            {diyDuplicate ? (
+              <div className="bg-white/20 backdrop-blur-md px-5 py-5 rounded-2xl border-2 border-white/40 shadow-xl text-white max-w-sm w-full flex flex-col gap-3">
+                <div className="text-xl font-black uppercase text-yellow-300">
+                  &quot;{diyDuplicate.existingName}&quot; staat er al in!
+                </div>
+                <button
+                  type="button"
+                  onClick={() => void handleDiySubmit(diyDuplicate.existingName, true)}
+                  className="w-full py-3 px-4 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-gray-950 font-extrabold text-base shadow-lg active:scale-95 transition-all"
+                >
+                  Ja, dat ben ik! (Team {diyDuplicate.existingTeam})
+                </button>
+                <div className="border-t border-white/25 pt-3 flex flex-col gap-2">
+                  <div className="text-xs font-bold text-white/90">
+                    Nee, ik ben een andere {diyDuplicate.existingName} — voeg je voorletter toe:
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <span className="text-lg font-extrabold text-yellow-300 shrink-0">{diyDuplicate.existingName}</span>
+                    <input
+                      type="text"
+                      value={diySuffix}
+                      onChange={(e) => setDiySuffix(e.target.value.replace(/[^a-zA-Z]/g, '').slice(0, 2).toUpperCase())}
+                      placeholder="B"
+                      maxLength={2}
+                      className="w-16 text-center text-xl font-black uppercase rounded-lg bg-white text-[#0A1752] py-2 border-2 border-white outline-none"
+                    />
+                    <button
+                      type="button"
+                      disabled={diySuffix.trim().length === 0}
+                      onClick={() => void handleDiySubmit(`${diyDuplicate.existingName} ${diySuffix.trim()}`)}
+                      className="flex-1 py-2.5 px-3 rounded-lg bg-[#0A1752] text-white font-extrabold text-sm border-2 border-white disabled:opacity-40 active:scale-95 transition-all"
+                    >
+                      Doe mee →
+                    </button>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setDiyDuplicate(null)}
+                  className="text-xs underline text-white/80 hover:text-white"
+                >
+                  Andere naam invullen
+                </button>
+              </div>
+            ) : joinStatus === 'sending' ? (
+              <div className="bg-white/20 backdrop-blur-md px-6 py-6 rounded-2xl border-2 border-white/40 shadow-xl text-white max-w-xs w-full flex flex-col items-center gap-3">
+                <div className="w-14 h-14 rounded-full border-4 border-white/30 border-t-white animate-spin" />
+                <div className="text-xl font-bold uppercase">Aanmelden…</div>
+                <div className="text-2xl font-black text-yellow-300 uppercase">{pendingJoinName}</div>
+              </div>
+            ) : (
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  void handleDiySubmit(diyNameInput);
+                }}
+                className="bg-white/20 backdrop-blur-md px-5 py-6 rounded-2xl border-2 border-white/40 shadow-xl text-white max-w-sm w-full flex flex-col gap-3"
+              >
+                <label htmlFor="diy-player-name" className="text-xl font-extrabold uppercase tracking-wide">
+                  Wat is je voornaam?
+                </label>
+                <input
+                  id="diy-player-name"
+                  type="text"
+                  value={diyNameInput}
+                  onChange={(e) => {
+                    setDiyNameInput(e.target.value);
+                    if (joinStatus === 'failed') {
+                      setJoinStatus('idle');
+                      setJoinError(null);
+                    }
+                  }}
+                  placeholder="Typ je voornaam…"
+                  autoComplete="given-name"
+                  maxLength={24}
+                  className="w-full px-4 py-3.5 rounded-xl bg-white text-[#0A1752] text-2xl font-bold text-center border-2 border-white shadow-inner outline-none focus:ring-4 focus:ring-yellow-300/60"
+                />
+                {joinStatus === 'failed' && joinError && (
+                  <div className="text-xs font-bold text-red-200 bg-red-900/50 rounded-lg py-1.5 px-2">
+                    {joinError}
+                  </div>
+                )}
+                <button
+                  type="submit"
+                  data-jef-action="diy-join-submit"
+                  disabled={diyNameInput.trim().length < 2}
+                  className="w-full py-3.5 px-6 rounded-full text-2xl font-extrabold bg-[#0A1752] text-white border-2 border-white shadow-xl active:scale-95 disabled:opacity-45 transition-all hover:bg-[#08134A]"
+                  style={{ fontFamily: 'Barlow Semi Condensed, sans-serif' }}
+                >
+                  Doe mee →
+                </button>
+                <p className="text-xs text-white/80">
+                  Je wordt automatisch ingedeeld in een team.
+                </p>
+              </form>
+            )}
+          </div>
+        )}
+
+        {/* Sections 6-12: Team Selection Buttons & Actions (Roster / Excel mode) */}
+        {!isDiyMode && currentPhase === 'team' && (
           <div className="row-span-7 flex flex-col items-center justify-center px-4 py-2 gap-4">
             {(() => {
               const nrTeams = Math.max(1, currentSession?.nr_teams || 4);
@@ -1286,8 +1498,8 @@ export default function PlayerPage() {
               </button>
             </div>
           )}
-          {/* Sending / Failed Player Join View (never confirm before server acknowledgement) */}
-          {currentPhase === 'name' && !selectedPlayerName && (joinStatus === 'sending' || joinStatus === 'failed') && (
+          {/* Sending / Failed Player Join View (Roster mode — never confirm before server acknowledgement) */}
+          {!isDiyMode && currentPhase === 'name' && !selectedPlayerName && (joinStatus === 'sending' || joinStatus === 'failed') && (
             <div className="w-full h-full flex flex-col items-center justify-center px-4 text-center">
               <div className="bg-white/20 backdrop-blur-md px-6 py-6 rounded-2xl border-2 border-white/40 shadow-xl text-white max-w-xs w-full flex flex-col items-center gap-3">
                 {joinStatus === 'sending' ? (
@@ -1422,8 +1634,8 @@ export default function PlayerPage() {
             </div>
           )}
 
-          {/* Grid of names: shown during 'name' phase (if player hasn't chosen yet) OR during 'teamleader' phase (if not voted yet) */}
-          {((currentPhase === 'name' && !selectedPlayerName && joinStatus === 'idle') || ((currentPhase === 'teamleader' || currentSession?.current_fase === '01/07') && !votedTeamLeader && leaderVoteStatus === 'idle')) && teamNumber && teamMembers.length > 0 && (
+          {/* Grid of names: shown during 'name' phase (Roster mode only, if player hasn't chosen yet) OR during 'teamleader' phase (if not voted yet) */}
+          {((!isDiyMode && currentPhase === 'name' && !selectedPlayerName && joinStatus === 'idle') || ((currentPhase === 'teamleader' || currentSession?.current_fase === '01/07') && !votedTeamLeader && leaderVoteStatus === 'idle')) && teamNumber && teamMembers.length > 0 && (
             <div className="w-full h-full flex flex-col overflow-y-auto">
               {(() => {
                 const isLeaderPhase = currentPhase === 'teamleader' || currentSession?.current_fase === '01/07';

@@ -354,9 +354,14 @@ export default function DisplayPage() {
           setSessionMismatchId(null);
           return reconciled;
         }
+        if (reconciled.playernames !== prev.playernames || reconciled.nr_teams !== prev.nr_teams) {
+          setPlayersByTeam(getTeamAssignments(reconciled));
+        }
         if (
           reconciled.current_fase === prev.current_fase &&
           reconciled.headings === prev.headings &&
+          reconciled.playernames === prev.playernames &&
+          reconciled.nr_teams === prev.nr_teams &&
           JSON.stringify(reconciled.teamleaders) === JSON.stringify((prev as Record<string, unknown>).teamleaders) &&
           JSON.stringify((reconciled as Record<string, unknown>).joined_players) ===
             JSON.stringify((prev as Record<string, unknown>).joined_players)
@@ -782,9 +787,9 @@ export default function DisplayPage() {
                     {/* Player Names — dynamic height ensuring entire view and subheading fit on screen */}
                     {(() => {
                       const playerCount = Math.max(maxPlayersInAnyTeam, 1);
-                      const gapPx = 4;
-                      // Each slot is capped at 65px or fits within 45vh so everything stays on screen
-                      const slotHeight = Math.min(65, Math.floor((45 * (typeof window !== 'undefined' ? window.innerHeight : 900) / 100) / playerCount));
+                      const gapPx = 10;
+                      // Each slot is capped at 68px or fits within 48vh so everything stays on screen
+                      const slotHeight = Math.min(68, Math.floor((48 * (typeof window !== 'undefined' ? window.innerHeight : 900) / 100) / playerCount));
 
                       // Build a sorted index map: only sort by votes if in teamleader fase or votes exist
                       const teamVotes = ((currentSession.teamleaders as Record<string, Record<string, number>> | null)?.[`team_${teamNumber}`]) || {};

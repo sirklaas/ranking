@@ -15,6 +15,7 @@ import {
   syncEndgameSessionFromRecord,
 } from '@/lib/endgameSession';
 import { createSessionSnapshot } from '@/lib/snapshots';
+import { registerDiyPlayer, parseHeadingsObj } from '@/lib/diyJoinCore.mjs';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
@@ -169,14 +170,74 @@ export async function PATCH(req: Request) {
       return NextResponse.json({ success: true, session: current });
     }
 
+    // Specific action: DIY player self-registration (Pub-style: type name -> balanced team -> append to playernames + joined_players)
+    if (body.action === 'diy_join_player') {
+      const current = await pb.collection('ranking').getOne(id, { $autoCancel: false });
+      const existingJoined: string[] = Array.isArray(current.joined_players)
+        ? [...current.joined_players]
+        : (typeof current.joined_players === 'object' && current.joined_players !== null
+            ? Object.keys(current.joined_players)
+            : []);
+
+      const result = registerDiyPlayer({
+        existingPlayernames: String(current.playernames || ''),
+        existingJoined,
+        nrTeams: Number(current.nr_teams) || 4,
+        rawName: String(body.playerName || ''),
+        preferredTeam: Number(body.preferredTeam) || 0,
+        allowExisting: Boolean(body.allowExisting),
+      });
+
+      if (result.status === 'invalid') {
+        return NextResponse.json({ success: false, error: result.error }, { status: 400 });
+      }
+      if (result.status === 'duplicate') {
+        return NextResponse.json(
+          {
+            success: false,
+            duplicate: true,
+            existingName: result.existingName,
+            existingTeam: result.existingTeam,
+            error: `"${result.existingName}" staat al in het systeem.`,
+          },
+          { status: 409 }
+        );
+      }
+
+      const updated = await pb.collection('ranking').update(
+        id,
+        {
+          playernames: result.playernames,
+          joined_players: result.joined_players,
+          nr_players: result.nr_players,
+        },
+        { $autoCancel: false }
+      );
+      invalidateSessionCache(id);
+      setCachedSession(id, updated as unknown as Record<string, unknown>, { isLatest: false });
+      console.log(
+        `[session-state] DIY player ${result.status}: "${result.playerName}" -> Team ${result.teamNumber} (total: ${result.nr_players})`
+      );
+      return NextResponse.json({
+        success: true,
+        status: result.status,
+        teamNumber: result.teamNumber,
+        playerName: result.playerName,
+        session: updated,
+      });
+    }
+
     // Specific action: Reset all joined players and game data (e.g. on 01/01 / new run)
     if (body.action === 'reset_joined_players') {
+      const currentBeforeReset = await pb.collection('ranking').getOne(id, { $autoCancel: false });
       try {
-        await createSessionSnapshot(id, 'before_reset_joined_players', 'presenter');
+        await createSessionSnapshot(id, 'before_reset_joined_players', 'presenter', currentBeforeReset as unknown as Record<string, unknown>);
       } catch (snapErr) {
         console.warn('[session-state] Pre-reset snapshot failed:', snapErr);
       }
       const freshEndgame = resetEndgameSession(id, 'trailer');
+      const headingsObj = parseHeadingsObj(currentBeforeReset.headings);
+      const shouldClearPlayernames = body.clearPlayernames === true || headingsObj._joinMode === 'diy';
       const resetPayload: Record<string, unknown> = {
         joined_players: [],
         teamleaders: {},
@@ -184,6 +245,7 @@ export async function PATCH(req: Request) {
         top10_state: {},
         krakende_state: {},
         endgame_state: freshEndgame,
+        ...(shouldClearPlayernames ? { playernames: '', nr_players: 0 } : {}),
         ...(body.data || {})
       };
       const updated = await pb.collection('ranking').update(id, resetPayload, { $autoCancel: false });

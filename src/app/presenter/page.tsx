@@ -27,6 +27,7 @@ import { resolveDisplayMedia, useDisplayMediaOrigin } from '@/lib/displayMedia';
 import { isJefRehearsal } from '@/show/rehearsal.mjs';
 import { getShowVariant, SHOW_VARIANTS, type ShowVariantId } from '@/show/variants';
 import { useHealth } from '@/components/presenter/useHealth';
+import { isDiyJoinMode } from '@/lib/diyJoinCore.mjs';
 import HealthChip from '@/components/presenter/HealthChip';
 import DashboardOverlay from '@/components/presenter/DashboardOverlay';
 
@@ -593,9 +594,8 @@ export default function PresenterPage() {
   const renderNextPreview = (media: { type: 'video' | 'image', path: string, name: string, heading?: string, fase?: string } | null) => {
     if (!media) {
       return (
-        <div className="w-full h-full flex flex-col items-center justify-center text-white">
-          <div className="text-4xl mb-2">⏭️</div>
-          <div className="text-sm opacity-80">Einde van de show</div>
+        <div className="w-full h-full flex flex-col items-center justify-center text-[#a99f86] uppercase tracking-[0.16em] text-sm">
+          Einde van de show
         </div>
       );
     }
@@ -610,8 +610,8 @@ export default function PresenterPage() {
     }
     if (!media.path) {
       return (
-        <div className="w-full h-full flex flex-col items-center justify-center text-white px-4 text-center" style={{ backgroundColor: '#1a1a2e' }}>
-          <div className="text-xs uppercase tracking-wider text-yellow-400 font-bold mb-2">Fase {media.fase} (Volgende)</div>
+        <div className="w-full h-full flex flex-col items-center justify-center gap-2 text-[#e9dfc2] px-6 text-center bg-[#0a1638]">
+          <div className="text-[11px] uppercase tracking-[0.16em] text-[#ffc857]">Fase {media.fase}</div>
           <div className="text-2xl font-light whitespace-pre-line" style={{ fontFamily: 'Barlow Semi Condensed, sans-serif' }}>
             {formatHeading(media.heading || '')}
           </div>
@@ -622,7 +622,7 @@ export default function PresenterPage() {
       return (
         <div className="w-full h-full flex flex-col">
           {media.heading && (
-            <div className="text-center py-2 px-4 bg-black/30 rounded-t text-white">
+            <div className="text-center py-2 px-4 bg-[#0f1d4a] text-[#e9dfc2] border-b border-[#ffffff14]">
               <div style={{ fontFamily: 'Barlow Semi Condensed, sans-serif', fontWeight: 300, fontSize: '22px', lineHeight: 1.2 }}>
                 {media.heading}
               </div>
@@ -631,7 +631,7 @@ export default function PresenterPage() {
               )}
             </div>
           )}
-          <div className="flex-1 rounded-b flex items-center justify-center relative overflow-hidden" style={{ backgroundColor: '#F5B800' }}>
+          <div className="flex-1 flex items-center justify-center relative overflow-hidden bg-[#070f29]">
             <video
               src={media.path}
               className="w-full h-full object-cover"
@@ -643,7 +643,7 @@ export default function PresenterPage() {
               }}
               onError={() => { /* silent */ }}
             />
-            <div className="absolute bottom-2 left-2 bg-black/70 text-white px-2 py-0.5 rounded text-[10px] tracking-wide">VIDEO</div>
+            <div className="absolute bottom-2 left-2 rounded-full border border-[#ffffff22] bg-[#070f29]/80 px-2 py-0.5 text-[10px] uppercase tracking-[0.14em] text-[#a99f86]">Video</div>
           </div>
         </div>
       );
@@ -651,7 +651,7 @@ export default function PresenterPage() {
     return (
       <div className="w-full h-full flex flex-col">
         {media.heading && (
-          <div className="text-center py-2 px-4 bg-black/30 rounded-t text-white">
+          <div className="text-center py-2 px-4 bg-[#0f1d4a] text-[#e9dfc2] border-b border-[#ffffff14]">
             <div style={{ fontFamily: 'Barlow Semi Condensed, sans-serif', fontWeight: 300, fontSize: '22px', lineHeight: 1.2 }}>
               {media.heading}
             </div>
@@ -660,7 +660,7 @@ export default function PresenterPage() {
             )}
           </div>
         )}
-        <div className="flex-1 rounded-b flex items-center justify-center relative overflow-hidden" style={{ backgroundColor: '#F5B800' }}>
+        <div className="flex-1 flex items-center justify-center relative overflow-hidden bg-[#070f29]">
           <Image src={media.path} alt={media.name} fill className="object-cover" />
         </div>
       </div>
@@ -1351,21 +1351,24 @@ export default function PresenterPage() {
             return next;
           });
         }}
-        className={`absolute top-2 right-2 z-20 px-2.5 py-1 rounded text-xs font-bold transition-all shadow-lg flex items-center gap-1.5 ${
+        className={`absolute top-2 right-2 z-50 flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wider backdrop-blur transition-colors ${
           presenterAudio
-            ? 'bg-emerald-600 hover:bg-emerald-500 text-white ring-2 ring-emerald-300'
-            : 'bg-red-950/80 hover:bg-red-900 text-red-200 border border-red-500/50'
+            ? 'bg-[#070f29]/80 text-[#fbf4dc] border border-[#36e4e8]/60'
+            : 'bg-[#070f29]/80 text-[#ff2d86] border border-[#ff2d86]/70'
         }`}
         title={presenterAudio ? 'Geluid speelt af via MacBook audio-uitgang' : 'Geluid is gedempt'}
       >
-        <span>{presenterAudio ? '🔊' : '🔇'}</span>
-        <span>{presenterAudio ? 'Audio: AAN' : 'Audio: UIT'}</span>
+        <i className={`h-2 w-2 rounded-full ${presenterAudio ? 'bg-[#36e4e8] shadow-[0_0_8px_#36e4e8]' : 'bg-[#ff2d86]'}`} />
+        <span>{presenterAudio ? 'Audio aan' : 'Audio uit'}</span>
       </button>
       );
       return (
-        <div className="w-full flex flex-col items-center justify-center">
-          <div className="relative w-full aspect-[16/9] bg-black overflow-hidden rounded-xl shadow-lg">
-            <div className="absolute inset-0 w-full h-full" style={{ backgroundColor: '#1a1a2e' }}>
+        <div className="w-full flex flex-col gap-1.5">
+          <div className="font-light text-xs tracking-[0.16em] text-[#ffc857] uppercase" style={{ fontFamily: '"Barlow Condensed", sans-serif' }}>
+            Nu op scherm · <span className="ml-0.5 rounded bg-[#ff2d86] px-1.5 py-0.5 text-[10px] font-medium tracking-widest text-white">LIVE</span>
+          </div>
+          <div className="relative w-full aspect-[16/9] overflow-hidden rounded-xl border-[2.5px] border-[#ff2d86] bg-[#0a1638] shadow-[0_0_24px_rgba(255,45,134,0.18)]">
+            <div className="absolute inset-0 w-full h-full bg-[#0a1638]">
               {motion ? (
                 <>
                   {/* Coded motion title; the soundtrack plays here (the display is silent) */}
@@ -1486,45 +1489,52 @@ export default function PresenterPage() {
                 </div>
               </div>
               {/* Fase indicator */}
-              <div className="absolute bottom-1 right-2 text-white/50 text-xs font-mono">{currentFase}</div>
+              <div className="absolute bottom-1.5 right-2.5 z-50 text-[#a99f86] text-xs font-mono">{currentFase}</div>
             </div>
           </div>
-          <h3 className="text-base md:text-lg mt-2 text-gray-800 text-center tracking-wide font-medium">Current</h3>
         </div>
       );
     };
 
     const renderNextDisplayBox = (media: { type: 'video' | 'image', path: string, name: string, heading?: string, fase?: string } | null) => {
       return (
-        <div className="w-full flex flex-col items-center justify-center">
-          <div className="relative w-full aspect-[16/9] bg-black overflow-hidden rounded-xl shadow-lg">
-            {renderNextPreview(media)}
+        <div className="w-full flex flex-col gap-1.5">
+          <div className="font-light text-xs tracking-[0.16em] text-[#ffc857] uppercase" style={{ fontFamily: '"Barlow Condensed", sans-serif' }}>
+            Volgend scherm · → / Flic
           </div>
-          <h3 className="text-base md:text-lg mt-2 text-gray-800 text-center tracking-wide font-medium">Next</h3>
+          <button
+            type="button"
+            title="Klik of druk op → om door te gaan"
+            // Same as pressing → so module steps (e.g. Toon resultaten) still run first
+            onClick={() => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight' }))}
+            className="relative block w-full aspect-[16/9] overflow-hidden rounded-xl border border-[#ffffff22] bg-[#0a1638] text-left transition-colors hover:border-[#ffc857] cursor-pointer"
+          >
+            {renderNextPreview(media)}
+          </button>
         </div>
       );
     };
 
     return (
-      <div className={`h-screen w-screen bg-gray-100 flex flex-col overflow-hidden ${!windowFocused ? 'ring-8 ring-inset ring-red-600' : ''}`} style={{ fontFamily: 'Barlow Semi Condensed, sans-serif' }}>
+      <div className={`h-screen w-screen bg-[#070f29] text-[#fbf4dc] flex flex-col overflow-hidden border-4 transition-colors ${!windowFocused ? 'border-[#ff2d86]' : 'border-transparent'}`} style={{ fontFamily: 'Barlow Semi Condensed, sans-serif' }}>
         {!windowFocused && (
           <div
             onClick={() => window.focus()}
-            className="fixed top-0 left-0 right-0 z-[9999] bg-red-600 text-white font-black text-center py-2 px-4 shadow-2xl cursor-pointer animate-pulse uppercase tracking-wider flex items-center justify-center gap-2 select-none"
+            className="fixed top-16 left-1/2 -translate-x-1/2 z-[9999] px-4 py-2 rounded-xl bg-[#ff2d86] border border-white text-white text-xs font-semibold shadow-lg cursor-pointer select-none"
           >
-            <span>⚠️</span> VENSTER HEEFT GEEN FOCUS — KLIK HIER ZODAT DE FLIC KNOP (→) WERKT! <span>⚠️</span>
+            Venster heeft geen focus — klik hier zodat de Flic-knop (→) werkt
           </div>
         )}
         {mediaErrorWarning && (
           <div
             role="alert"
-            className="shrink-0 bg-red-700 text-white font-bold text-sm py-2 px-4 flex items-center justify-between gap-3 border-b border-red-400"
+            className="order-2 shrink-0 mx-[18px] mt-3 rounded-xl border border-[#ff2d86]/70 bg-[#ff2d86]/10 text-[#fbf4dc] text-sm py-2 px-4 flex items-center justify-between gap-3"
           >
-            <span>🚨 MEDIA WAARSCHUWING: {mediaErrorWarning}</span>
+            <span><span className="font-semibold text-[#ff2d86] uppercase tracking-wide text-xs mr-2">Media</span>{mediaErrorWarning}</span>
             <button
               type="button"
               onClick={() => setMediaErrorWarning(null)}
-              className="px-2.5 py-0.5 rounded bg-white/20 hover:bg-white/30 text-xs font-bold"
+              className="px-2.5 py-0.5 rounded-lg border border-[#ffffff22] hover:border-[#ffffff55] text-xs"
             >
               Sluiten
             </button>
@@ -1537,144 +1547,124 @@ export default function PresenterPage() {
           video::-webkit-media-controls-play-button { display: none !important; -webkit-appearance: none !important; opacity: 0 !important; }
           video::-webkit-media-controls-overlay-play-button { display: none !important; -webkit-appearance: none !important; opacity: 0 !important; }
         ` }} />
-        {/* Header - Compact single bar */}
-        <header className="shrink-0 bg-white shadow-sm py-2 px-4 md:px-6 border-b border-gray-200">
-          <div className="flex justify-between items-center">
-            {/* Left side */}
-            <div className="flex items-center gap-4 md:gap-6">
-              <h1 className="text-xl md:text-2xl text-gray-900" style={{ fontWeight: 300 }}>{selectedSession.showname || 'Game Title'}</h1>
-              <span className="text-base md:text-lg font-semibold text-gray-700">{currentTime ? currentTime.toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' }) : '--:--'} [time]</span>
-              <span className="text-base md:text-lg font-semibold text-gray-700">{gameTime} [game time]</span>
-              {voteTelemetry && (
-                <div
-                  data-testid="presenter-vote-telemetry"
-                  className={`flex items-center gap-2 px-3 py-1 rounded-full text-xs md:text-sm font-bold border shadow-sm ${
-                    voteTelemetry.expected > 0 && voteTelemetry.received >= voteTelemetry.expected
-                      ? 'bg-emerald-50 border-emerald-400 text-emerald-900'
-                      : 'bg-amber-50 border-amber-400 text-amber-950'
-                  }`}
-                >
-                  <span>📊 {voteTelemetry.label}:</span>
-                  <span className="font-mono font-extrabold">
-                    {voteTelemetry.received} / {voteTelemetry.expected || '–'}
-                  </span>
-                  {voteTelemetry.detail && <span className="text-xs opacity-80">({voteTelemetry.detail})</span>}
-                </div>
-              )}
-              <div
-                data-testid="presenter-sync-badge"
-                className={`flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold border ${
-                  cueSyncState.lastError || cueSyncState.staleServer
-                    ? 'bg-red-50 border-red-400 text-red-900'
-                    : cueSyncState.pendingCount > 0 || cueSyncState.syncing
-                    ? 'bg-amber-50 border-amber-400 text-amber-950'
-                    : 'bg-emerald-50 border-emerald-300 text-emerald-900'
-                }`}
-                title={
-                  cueSyncState.lastError
-                    ? `Laatste serverfout: ${cueSyncState.lastError}`
-                    : 'Lokale MacBook cue-wachtrij status'
-                }
-              >
-                <span>
-                  {cueSyncState.lastError || cueSyncState.staleServer
-                    ? '🔴'
-                    : cueSyncState.pendingCount > 0 || cueSyncState.syncing
-                    ? '🟡'
-                    : '🟢'}
-                </span>
-                <span>
-                  {cueSyncState.lastError || cueSyncState.staleServer
-                    ? `Lokaal OK · Server offline (${cueSyncState.pendingCount} wachtend)`
-                    : cueSyncState.pendingCount > 0 || cueSyncState.syncing
-                    ? `Lokaal OK · Server synct (${cueSyncState.pendingCount})`
-                    : 'All synced'}
-                </span>
-              </div>
-              <HealthChip health={health} onOpen={() => setShowDashboard(true)} />
-              <button
-                type="button"
-                onClick={() => void handleTogglePhotoApp()}
-                className={`px-2.5 py-1 rounded-full text-xs font-bold border transition-all ${
-                  photoAppDisabled
-                    ? 'bg-gray-200 border-gray-400 text-gray-700'
-                    : 'bg-sky-50 border-sky-300 text-sky-900 hover:bg-sky-100'
-                }`}
-                title="Schakel de Foto-app knop op telefoons uit als mobiel bereik in de zaal zwak is"
-              >
-                📸 {photoAppDisabled ? 'Foto: UIT' : 'Foto: AAN'}
-              </button>
-              {currentFase === '01/01' && (
-                <div className="flex items-center gap-2">
-                  <button
-                    onClick={handleResetGameData}
-                    disabled={isResetting}
-                    className="bg-red-600 hover:bg-red-700 text-white font-bold px-3 py-1 rounded shadow text-xs md:text-sm border border-white active:scale-95 transition-all"
-                  >
-                    🗑️ Reset Game Data (01/01)
-                  </button>
-                  {resetStatus && (
-                    <span className="text-xs font-bold text-green-600 animate-fade-in">{resetStatus}</span>
-                  )}
-                </div>
-              )}
-            </div>
+        {/* Header bar (Pub style): name, version, status pills · clock and actions */}
+        <header className="order-1 h-14 shrink-0 px-[18px] flex items-center gap-3.5 min-w-0 overflow-hidden whitespace-nowrap bg-gradient-to-b from-[#0f1d4a] to-[#0a1638] border-b border-[#ffffff14]">
+          <span className="font-light tracking-[0.08em] text-[#ffc857] text-lg uppercase truncate max-w-[26vw]" style={{ fontFamily: '"Barlow Condensed", sans-serif' }}>
+            {selectedSession.showname || 'Ranking'}
+          </span>
+          <span className="hidden lg:inline text-xs font-mono text-[#a99f86] border border-[#ffffff22] rounded-full px-2 py-0.5">{APP_VERSION}</span>
 
-            {/* Right side navigation links */}
-            <div className="flex items-center gap-2.5">
-              <button
-                type="button"
-                onClick={() => setShowDashboard((v) => !v)}
-                className="bg-[#0b1638] hover:bg-[#16296a] text-[#ffc857] border border-[#ffc857]/40 px-3 py-1 rounded font-bold text-xs md:text-sm cursor-pointer transition-all active:scale-95"
-                title="Open live Dashboard (D)"
-              >
-                📊 Dashboard
-              </button>
-              <a
-                href={selectedSession ? `/bots?${isJefRehearsal(selectedSession) ? 'session' : 'template'}=${encodeURIComponent(selectedSession.id)}` : '/bots'}
-                target="_blank"
-                rel="noreferrer"
-                className="bg-indigo-600 text-white px-3 py-1 rounded font-bold text-xs md:text-sm"
-              >
-                🤖 Jef bots
+          <div className="ml-auto flex items-center gap-2">
+            <a
+              href={selectedSession ? `/pre-presenter?session=${encodeURIComponent(selectedSession.id)}` : '/pre-presenter'}
+              target="_blank"
+              rel="noreferrer"
+              title="Kies show & controleer lokale media voor deze sessie"
+              className="text-xs font-semibold px-3 py-1.5 rounded-lg bg-gradient-to-b from-[#ffc857] to-[#f2a93b] text-[#070f29]"
+            >
+              Kies show
+            </a>
+            {[
+              { label: 'Display', href: selectedSession ? `/display?session=${encodeURIComponent(selectedSession.id)}` : '/display' },
+              { label: 'Test phones', href: selectedSession ? `/test-phones?code=${encodeURIComponent(selectedSession.id)}` : '/test-phones' },
+              { label: 'Jef bots', href: selectedSession ? `/bots?${isJefRehearsal(selectedSession) ? 'session' : 'template'}=${encodeURIComponent(selectedSession.id)}` : '/bots' },
+            ].map((l) => (
+              <a key={l.label} href={l.href} target="_blank" rel="noreferrer" className="text-xs font-semibold px-3 py-1.5 rounded-lg bg-[#16296a] border border-[#ffffff22] hover:border-[#ffc857] transition-colors">
+                {l.label}
               </a>
-              <a
-                href={selectedSession ? `/pre-presenter?session=${encodeURIComponent(selectedSession.id)}` : '/pre-presenter'}
-                target="_blank"
-                rel="noreferrer"
-                title="Kies show & controleer lokale media voor deze sessie"
-                className="bg-[#ff2d86] hover:brightness-110 text-white px-3 py-1 rounded font-bold shadow text-xs md:text-sm transition-all active:scale-95"
-              >
-                🎭 Kies Show
-              </a>
-              <a
-                href={selectedSession ? `/test-phones?code=${encodeURIComponent(selectedSession.id)}` : '/test-phones'}
-                target="_blank"
-                rel="noreferrer"
-                className="bg-orange-600 hover:bg-orange-500 text-white px-3 py-1 rounded font-bold shadow text-xs md:text-sm transition-all active:scale-95"
-              >
-                📱 6 Test Phones
-              </a>
-              <a
-                href={selectedSession ? `/display?session=${encodeURIComponent(selectedSession.id)}` : '/display'}
-                target="_blank"
-                rel="noreferrer"
-                className="bg-indigo-600 hover:bg-indigo-500 text-white px-3 py-1 rounded font-bold shadow text-xs md:text-sm transition-all active:scale-95"
-              >
-                🖥️ Display
-              </a>
-              <button
-                onClick={() => setCurrentView('manage')}
-                className="bg-gray-600 text-white px-3.5 py-1 rounded hover:bg-gray-700 font-semibold text-xs md:text-sm transition-all active:scale-95"
-              >
-                ← Setup
-              </button>
-            </div>
+            ))}
+            <button
+              type="button"
+              onClick={() => setShowDashboard((v) => !v)}
+              className="text-xs font-semibold px-3 py-1.5 rounded-lg bg-[#16296a] border border-[#ffffff22] hover:border-[#ffc857] transition-colors"
+              title="Open live Dashboard (D)"
+            >
+              Dashboard
+            </button>
+            <button
+              onClick={() => setCurrentView('manage')}
+              className="text-xs font-semibold px-3 py-1.5 rounded-lg border border-[#ffffff22] text-[#a99f86] hover:text-[#fbf4dc] hover:border-[#ffffff55] transition-colors"
+            >
+              Setup
+            </button>
+            <span className="ml-2 text-sm font-mono tabular-nums text-[#e9dfc2]">
+              {currentTime ? currentTime.toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' }) : '--:--'}
+              <span className="text-[#a99f86]"> | </span>
+              <span className="text-[#ffc857]">speeltijd {gameTime}</span>
+            </span>
           </div>
         </header>
+        {/* Second header row: live status lights (server, wifi, PB, media, phones) */}
+        <div className="order-1 h-10 shrink-0 px-[18px] flex items-center gap-2 min-w-0 overflow-hidden whitespace-nowrap bg-[#0a1638] border-b border-[#ffffff14]">
+          <span className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#ffc857] mr-1" style={{ fontFamily: '"Barlow Condensed", sans-serif' }}>Status</span>
+          <span
+            data-testid="presenter-sync-badge"
+            className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide px-2.5 py-1 rounded-full bg-[#ffffff0d]"
+            title={cueSyncState.lastError ? `Laatste serverfout: ${cueSyncState.lastError}` : 'Lokale MacBook cue-wachtrij status'}
+          >
+            <i
+              className={`w-2 h-2 rounded-full ${
+                cueSyncState.lastError || cueSyncState.staleServer
+                  ? 'bg-[#ff2d86] shadow-[0_0_8px_#ff2d86]'
+                  : cueSyncState.pendingCount > 0 || cueSyncState.syncing
+                  ? 'bg-[#ffc857] shadow-[0_0_8px_#ffc857]'
+                  : 'bg-[#36e4e8] shadow-[0_0_8px_#36e4e8]'
+              }`}
+            />
+            {cueSyncState.lastError || cueSyncState.staleServer
+              ? `Cues offline · ${cueSyncState.pendingCount} wachtend`
+              : cueSyncState.pendingCount > 0 || cueSyncState.syncing
+              ? `Synct · ${cueSyncState.pendingCount}`
+              : 'Cues OK'}
+          </span>
+          <HealthChip health={health} onOpen={() => setShowDashboard(true)} />
+          <span
+            className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide px-2.5 py-1 rounded-full bg-[#ffffff0d]"
+            title={mediaErrorWarning || 'Lokale media (MacBook helper) speelt af'}
+          >
+            <i className={`w-2 h-2 rounded-full ${mediaErrorWarning ? 'bg-[#ff2d86] shadow-[0_0_8px_#ff2d86]' : 'bg-[#36e4e8] shadow-[0_0_8px_#36e4e8]'}`} />
+            {mediaErrorWarning ? 'Media fout' : 'Media OK'}
+          </span>
+          <button
+            type="button"
+            onClick={() => void handleTogglePhotoApp()}
+            className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide px-2.5 py-1 rounded-full bg-[#ffffff0d] hover:bg-[#ffffff18] transition-colors"
+            title="Schakel de Foto-app knop op telefoons uit als mobiel bereik in de zaal zwak is"
+          >
+            <i className={`w-2 h-2 rounded-full ${photoAppDisabled ? 'bg-[#a99f86]' : 'bg-[#36e4e8] shadow-[0_0_8px_#36e4e8]'}`} />
+            {photoAppDisabled ? 'Foto uit' : 'Foto aan'}
+          </button>
+          {voteTelemetry && (
+            <span
+              data-testid="presenter-vote-telemetry"
+              className={`flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1 rounded-full border ${
+                voteTelemetry.expected > 0 && voteTelemetry.received >= voteTelemetry.expected
+                  ? 'border-[#36e4e8]/60 text-[#36e4e8]'
+                  : 'border-[#ffc857]/60 text-[#ffc857]'
+              }`}
+            >
+              <span className="uppercase tracking-wide">{voteTelemetry.label}</span>
+              <span className="font-mono tabular-nums">{voteTelemetry.received}/{voteTelemetry.expected || '–'}</span>
+              {voteTelemetry.detail && <span className="text-[#a99f86] font-normal">{voteTelemetry.detail}</span>}
+            </span>
+          )}
+          {currentFase === '01/01' && (
+            <>
+              <button
+                onClick={handleResetGameData}
+                disabled={isResetting}
+                className="text-xs font-semibold px-3 py-1 rounded-lg border border-[#ff2d86]/70 text-[#ff2d86] hover:bg-[#ff2d86]/10 disabled:opacity-50 transition-colors"
+                title="Wist spelers, stemmen en stippen van deze sessie (alleen bij 01/01)"
+              >
+                {isResetting ? 'Resetten…' : 'Reset speldata'}
+              </button>
+              {resetStatus && <span className="text-xs text-[#36e4e8]">{resetStatus}</span>}
+            </>
+          )}
+        </div>
 
         {/* Main Workspace (fills 100% of remaining vertical height) */}
-        <main className="flex-1 min-h-0 flex gap-3 p-3 overflow-hidden">
+        <main className="order-3 flex-1 min-h-0 flex gap-[18px] p-[18px] overflow-hidden">
           {/* Left content area */}
           <div className="flex-1 min-w-0 h-full flex flex-col overflow-hidden">
             {(() => {
@@ -1761,7 +1751,7 @@ export default function PresenterPage() {
                         />
                       </div>
                     )}
-                    <div className="flex-1 min-h-0 grid grid-cols-2 gap-4 items-center">
+                    <div className="flex-1 min-h-0 grid grid-cols-2 gap-[18px] content-start">
                       {renderCurrentDisplayBox()}
                       {renderNextDisplayBox(nextMedia)}
                     </div>
@@ -1774,12 +1764,12 @@ export default function PresenterPage() {
                 const activeIntroIdx = introSteps.findIndex((s) => s.fase === currentFase);
                 return (
                   <div className="flex-1 min-h-0 h-full flex flex-col gap-3 overflow-hidden">
-                    <div className="shrink-0 bg-white/95 rounded-xl shadow-md border border-gray-200 px-3 py-2.5">
+                    <div className="shrink-0 rounded-xl bg-[#0f1d4a] border border-[#ffffff14] px-3 py-2.5">
                       <div className="flex items-center justify-between mb-2">
-                        <span className="text-xs font-extrabold uppercase tracking-wider text-[#0A1752]">
-                          Intro Stappen
+                        <span className="font-light text-xs uppercase tracking-[0.16em] text-[#ffc857]" style={{ fontFamily: '"Barlow Condensed", sans-serif' }}>
+                          Intro stappen
                         </span>
-                        <span className="text-[11px] text-gray-500 font-medium">
+                        <span className="text-[11px] text-[#a99f86]">
                           Klik een stap of druk op → / ←
                         </span>
                       </div>
@@ -1792,22 +1782,20 @@ export default function PresenterPage() {
                               key={step.fase}
                               type="button"
                               onClick={() => handlePhaseNavigation(step.fase)}
-                              className={`flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-lg text-xs md:text-sm font-bold border-2 transition-all active:scale-95 cursor-pointer ${
+                              className={`flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-medium uppercase tracking-wider border-2 transition-colors cursor-pointer ${
                                 isActive
-                                  ? 'bg-[#0A1752] text-white border-[#ffc857] shadow-md ring-2 ring-[#ffc857]/60'
-                                  : isDone
-                                  ? 'bg-emerald-50 text-emerald-900 border-emerald-300 hover:bg-emerald-100'
-                                  : 'bg-gray-50 text-gray-800 border-gray-200 hover:border-[#0A1752]/50 hover:bg-gray-100'
+                                  ? 'bg-gradient-to-b from-[#ff2d86] to-[#c8125f] border-white text-white shadow-md'
+                                  : `bg-[#0a1638] border-[#ffffff14] text-[#e9dfc2] hover:border-[#ffc857] ${isDone ? 'opacity-55' : ''}`
                               }`}
                             >
-                              <span aria-hidden="true">{isDone ? '✓' : step.icon}</span>
-                              <span className="truncate">{idx + 1}. {step.label}</span>
+                              <span className={`font-mono text-[11px] ${isActive ? 'text-white/80' : 'text-[#ffc857]'}`}>{idx + 1}</span>
+                              <span className="truncate">{step.label}</span>
                             </button>
                           );
                         })}
                       </div>
                     </div>
-                    <div className="flex-1 min-h-0 grid grid-cols-2 gap-4 items-center">
+                    <div className="flex-1 min-h-0 grid grid-cols-2 gap-[18px] content-start">
                       {renderCurrentDisplayBox()}
                       {renderNextDisplayBox(nextMedia)}
                     </div>
@@ -1817,7 +1805,7 @@ export default function PresenterPage() {
 
               // Default: 07/* (Zitten en Staan), 10/01 (Top 3 trailer), 17/01, 17/02
               return (
-                <div className="flex-1 min-h-0 grid grid-cols-2 gap-4 items-center">
+                <div className="flex-1 min-h-0 grid grid-cols-2 gap-[18px] content-start">
                   {renderCurrentDisplayBox()}
                   {renderNextDisplayBox(nextMedia)}
                 </div>
@@ -1825,80 +1813,68 @@ export default function PresenterPage() {
             })()}
           </div>
 
-          {/* Right sidebar: Intro (with collapsible sub-steps like Pub) + Game Phases */}
-          <aside className="w-36 md:w-44 shrink-0 h-full flex flex-col gap-1.5 overflow-hidden">
-            {phaseButtons.map((phase) => {
-              if (phase.label === '1') {
-                const isIntroActive = phase.fases.includes(currentFase);
-                return (
-                  <div key={phase.label} className="flex flex-col gap-1 shrink-0">
-                    <div className="flex gap-1">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setIntroOpen(true);
-                          handlePhaseNavigation(phase.fases[0]);
-                        }}
-                        className={`flex-1 py-2 px-2 rounded-lg font-bold text-white transition-all flex items-center justify-center gap-1.5 select-none active:scale-95 shadow-sm cursor-pointer ${
-                          isIntroActive
-                            ? 'bg-orange-600 shadow-md ring-2 ring-orange-400'
-                            : 'bg-orange-400 hover:bg-orange-500'
-                        }`}
-                      >
-                        <span className="text-lg leading-none">1</span>
-                        <span className="text-xs font-semibold opacity-95">[{phase.name}]</span>
-                      </button>
-                      <button
-                        type="button"
-                        aria-label={introOpen ? 'Intro stappen inklappen' : 'Intro stappen tonen'}
-                        aria-expanded={introOpen}
-                        onClick={() => setIntroOpen((v) => !v)}
-                        className="w-8 shrink-0 rounded-lg bg-[#0A1752] text-[#ffc857] border border-[#ffc857]/40 grid place-items-center text-xs hover:bg-[#16296a] transition-colors cursor-pointer"
-                      >
-                        <span className={`inline-block transition-transform duration-200 ${introOpen ? 'rotate-180' : ''}`}>▾</span>
-                      </button>
-                    </div>
-                    {introOpen && (
-                      <div className="flex flex-col gap-1 pl-1">
-                        {introSteps.map((step) => {
-                          const active = currentFase === step.fase;
-                          return (
-                            <button
-                              key={step.fase}
-                              type="button"
-                              onClick={() => handlePhaseNavigation(step.fase)}
-                              className={`w-full text-left px-2 py-1.5 rounded-md text-xs font-bold transition-all flex items-center gap-1.5 active:scale-95 cursor-pointer ${
-                                active
-                                  ? 'bg-[#0A1752] text-[#ffc857] ring-2 ring-[#ffc857] shadow'
-                                  : 'bg-white/90 text-gray-800 hover:bg-orange-100 border border-gray-200'
-                              }`}
-                            >
-                              <span aria-hidden="true">{step.icon}</span>
-                              <span className="truncate">{step.label}</span>
-                            </button>
-                          );
-                        })}
-                      </div>
-                    )}
-                  </div>
-                );
-              }
-              return (
+          {/* Right sidebar (Pub style): Intro with foldable steps, then the rounds; buttons share the height */}
+          <aside className="w-[clamp(160px,15vw,220px)] shrink-0 h-full flex flex-col gap-[0.6vh] overflow-hidden">
+            {(() => {
+              const order = phaseButtons.flatMap((p) => p.fases);
+              const curIdx = order.indexOf(currentFase);
+              const navBtn = (key: string, label: React.ReactNode, active: boolean | 'group', played: boolean, onClick: () => void, sub = false) => (
                 <button
-                  key={phase.label}
+                  key={key}
                   type="button"
-                  onClick={() => handlePhaseNavigation(phase.fases[0])}
-                  className={`flex-1 min-h-[38px] w-full rounded-lg text-xl md:text-2xl font-bold text-white transition-all flex flex-col items-center justify-center select-none active:scale-95 shadow-sm cursor-pointer ${
-                    phase.fases.includes(currentFase)
-                      ? 'bg-orange-600 shadow-md ring-2 ring-orange-400'
-                      : 'bg-orange-400 hover:bg-orange-500'
+                  onClick={onClick}
+                  className={`flex-1 min-h-[22px] max-h-10 w-full px-3 rounded-xl text-left font-medium uppercase tracking-wider border-2 transition-colors flex items-center gap-2 cursor-pointer ${
+                    sub ? 'text-[11px]' : 'text-[clamp(10px,1.5vh,13px)]'
+                  } ${
+                    active === 'group'
+                      ? 'bg-[#0f1d4a] border-[#ff2d86] text-white'
+                      : active
+                      ? 'bg-gradient-to-b from-[#ff2d86] to-[#c8125f] border-white text-white shadow-md'
+                      : `${sub ? 'bg-[#0a1638]' : 'bg-[#0f1d4a]'} border-[#ffffff14] text-[#e9dfc2] hover:border-[#ffc857] ${played ? 'opacity-55' : ''}`
                   }`}
                 >
-                  <div>{phase.label}</div>
-                  <div className="text-[11px] font-normal opacity-90">[{phase.name}]</div>
+                  {label}
                 </button>
               );
-            })}
+              return phaseButtons.map((phase) => {
+                const active = phase.fases.includes(currentFase);
+                const played = !active && curIdx > -1 && order.indexOf(phase.fases[phase.fases.length - 1]) < curIdx;
+                if (phase.label === '1') {
+                  return (
+                    <React.Fragment key={phase.label}>
+                      <div className="flex gap-1 flex-1 min-h-[22px] max-h-10">
+                        {navBtn('intro', <span className="truncate">Intro</span>, active && introOpen ? 'group' : active, played, () => { setIntroOpen(true); handlePhaseNavigation(phase.fases[0]); })}
+                        <button
+                          type="button"
+                          aria-label={introOpen ? 'Intro stappen inklappen' : 'Intro stappen tonen'}
+                          aria-expanded={introOpen}
+                          onClick={() => setIntroOpen((v) => !v)}
+                          className="w-9 shrink-0 rounded-xl border-2 border-[#ffffff22] bg-[#16296a] text-[#ffc857] grid place-items-center text-xs hover:border-[#ffc857] transition-colors cursor-pointer"
+                        >
+                          <span className={`inline-block transition-transform duration-300 ${introOpen ? 'rotate-180' : ''}`}>▾</span>
+                        </button>
+                      </div>
+                      {introOpen && introSteps.map((step) =>
+                        navBtn(step.fase, <span className="truncate">{step.label}</span>, currentFase === step.fase, order.indexOf(step.fase) < curIdx, () => handlePhaseNavigation(step.fase), true)
+                      )}
+                      <div className="mt-2 font-light text-xs uppercase tracking-[0.14em] text-[#ffc857]" style={{ fontFamily: '"Barlow Condensed", sans-serif' }}>
+                        Rondes
+                      </div>
+                    </React.Fragment>
+                  );
+                }
+                return navBtn(
+                  phase.label,
+                  <>
+                    <span className={`font-mono ${active ? 'text-white/80' : 'text-[#ffc857]'}`}>{phase.label}</span>
+                    <span className="truncate">{phase.name}</span>
+                  </>,
+                  active,
+                  played,
+                  () => handlePhaseNavigation(phase.fases[0])
+                );
+              });
+            })()}
           </aside>
         </main>
         {showDashboard && (
@@ -1922,7 +1898,31 @@ export default function PresenterPage() {
     if (!selectedSession) return null;
 
     const playerNames = teamService.parsePlayerNames(selectedSession.playernames);
-    const savedVariant = safeJsonParse<{ _variant?: string }>(selectedSession.headings)?._variant;
+    const savedVariant = safeJsonParse<{ _variant?: string; _joinMode?: string }>(selectedSession.headings)?._variant;
+    const isDiyModeActive = isDiyJoinMode(selectedSession);
+    const handleSelectJoinMode = async (mode: 'diy' | 'roster') => {
+      if (!selectedSession) return;
+      try {
+        const parsed = safeJsonParse<Record<string, unknown>>(selectedSession.headings) || {};
+        const nextHeadings = JSON.stringify({ ...parsed, _joinMode: mode });
+        const res = await fetch('/api/session-state', {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ id: selectedSession.id, data: { headings: nextHeadings } }),
+        });
+        if (res.ok) {
+          const json = await res.json();
+          if (json?.session) {
+            setSelectedSession(json.session);
+          } else {
+            setSelectedSession((prev) => (prev ? { ...prev, headings: nextHeadings } : prev));
+          }
+          broadcastSessionPatch(selectedSession.id, { headings: nextHeadings });
+        }
+      } catch (err) {
+        console.error('Failed to update join mode:', err);
+      }
+    };
     const activeVariant = getShowVariant(savedVariant, typeof window !== 'undefined' ? window.location.hostname : undefined);
     const showChoices: { id: ShowVariantId; label: string; description: string }[] = listShowPacks().map((p) => ({
       id: p.id,
@@ -1953,6 +1953,40 @@ export default function PresenterPage() {
           </div>
           <p id="show-selection-status" role="status" aria-live="polite" className="mt-2 min-h-5 text-sm text-[#0A1752]">{variantSaveStatus}</p>
         </fieldset>
+        <div className="mb-6 border-b border-gray-200 pb-5">
+          <div className="text-lg font-bold text-[#0A1752]">Aanmeld-modus spelers</div>
+          <p className="mt-0.5 text-sm text-gray-500">Kies hoe spelers zich aanmelden op hun telefoon (werkt direct voor alle rondes).</p>
+          <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <button
+              type="button"
+              onClick={() => void handleSelectJoinMode('diy')}
+              className={`flex items-center gap-3 rounded-xl border-2 p-3.5 text-left transition-colors cursor-pointer ${
+                isDiyModeActive ? 'border-[#0A1752] bg-[#0A1752]/5' : 'border-gray-200 bg-white hover:border-gray-400'
+              }`}
+            >
+              <span className="text-2xl" aria-hidden="true">📱</span>
+              <span className="flex-1">
+                <span className="block text-base font-bold text-[#0A1752]">Zelf naam invullen (zoals Pub)</span>
+                <span className="block text-xs text-gray-500">Spelers typen hun voornaam en krijgen automatisch een gebalanceerd team</span>
+              </span>
+              {isDiyModeActive && <span className="text-sm font-bold text-[#0A1752]">✓ Actief</span>}
+            </button>
+            <button
+              type="button"
+              onClick={() => void handleSelectJoinMode('roster')}
+              className={`flex items-center gap-3 rounded-xl border-2 p-3.5 text-left transition-colors cursor-pointer ${
+                !isDiyModeActive ? 'border-[#0A1752] bg-[#0A1752]/5' : 'border-gray-200 bg-white hover:border-gray-400'
+              }`}
+            >
+              <span className="text-2xl" aria-hidden="true">📋</span>
+              <span className="flex-1">
+                <span className="block text-base font-bold text-[#0A1752]">Vaste namenlijst (Excel)</span>
+                <span className="block text-xs text-gray-500">Spelers kiezen hun teamnummer en tikken hun naam aan uit de lijst</span>
+              </span>
+              {!isDiyModeActive && <span className="text-sm font-bold text-[#0A1752]">✓ Actief</span>}
+            </button>
+          </div>
+        </div>
         <div className="flex flex-wrap justify-between items-start gap-4 mb-6">
           <div className="flex flex-col gap-1">
             <div className="flex items-center gap-2">
@@ -2285,7 +2319,7 @@ export default function PresenterPage() {
 
   return (
     <div className="min-h-screen bg-gray-100 p-0" style={{ fontFamily: 'Barlow Semi Condensed, sans-serif' }}>
-      <div className="fixed z-[9999] text-gray-400 text-xs" style={{ fontFamily: 'monospace', bottom: '50px', left: '75px' }}>{APP_VERSION} | fase: {currentFase} | PB: {pbStatus}</div>
+      <div className="fixed z-[9999] text-[#a99f86]/60 text-[11px]" style={{ fontFamily: 'monospace', bottom: '10px', left: '22px' }}>{APP_VERSION} | fase: {currentFase} | PB: {pbStatus}</div>
       <div className="w-full">
         {currentView === 'list' && (
           <div className="flex justify-end mb-8">
