@@ -16,7 +16,6 @@ import { subscribeToLocalSessionSync, broadcastMediaAlert } from '@/lib/localDis
 import { reconcileDisplaySession, extractCueVersion } from '@/lib/cueSync.mjs';
 import { resolveDisplayMedia, useDisplayMediaOrigin } from '@/lib/displayMedia';
 import { useSingleFlightPoll } from '@/lib/useSingleFlightPoll';
-import QRCode from 'qrcode';
 import { isJefRehearsal } from '@/show/rehearsal.mjs';
 
 const APP_VERSION = "v9.4.53";
@@ -418,27 +417,12 @@ export default function DisplayPage() {
 
   // Removed mute state syncing; videos play with sound by default
 
-  // Generate QR code 100% locally with SVG data-URI fallback
-  const [localQrDataUrl, setLocalQrDataUrl] = useState<string>('');
-  const currentOrigin = typeof window !== 'undefined' ? window.location.origin : (process.env.NEXT_PUBLIC_DOMAIN ? `https://${process.env.NEXT_PUBLIC_DOMAIN}` : 'https://ranking.pinkmilk.eu');
+  // Universal Pink Milk QR code (same printed QR used across Pub, Bingo, and Ranking via pinkmilk.eu/phone/)
+  const UNIVERSAL_JOIN_URL = 'https://www.pinkmilk.eu/phone/';
+  const UNIVERSAL_QR_IMAGE = '/teamx-join-3070cf2.png';
   const activeJoinCode = (gameCode || currentSession?.id || '').trim();
-  const joinUrl = activeJoinCode ? `${currentOrigin}/player?code=${encodeURIComponent(activeJoinCode)}` : `${currentOrigin}/player`;
-
-  useEffect(() => {
-    if (!activeJoinCode) return;
-    QRCode.toDataURL(joinUrl, { width: 320, margin: 1, color: { dark: '#000000', light: '#ffffff' } })
-      .then(setLocalQrDataUrl)
-      .catch(async () => {
-        try {
-          const svg = await QRCode.toString(joinUrl, { type: 'svg', margin: 1 });
-          setLocalQrDataUrl(`data:image/svg+xml;utf8,${encodeURIComponent(svg)}`);
-        } catch {
-          setLocalQrDataUrl('');
-        }
-      });
-  }, [activeJoinCode, joinUrl]);
-
-  const qrCodeUrl = localQrDataUrl;
+  const joinUrl = UNIVERSAL_JOIN_URL;
+  const qrCodeUrl = UNIVERSAL_QR_IMAGE;
 
   // Only show media overlay if there's a file
   const allowMediaOverlay = true;

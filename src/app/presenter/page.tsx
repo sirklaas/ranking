@@ -38,6 +38,7 @@ export default function PresenterPage() {
   const [refreshTrigger, setRefreshTrigger] = useState(0);
   const [editingHeadings, setEditingHeadings] = useState<Record<string, { heading: string; image?: string }>>({});
   const [currentFase, setCurrentFase] = useState('01/01');
+  const [introOpen, setIntroOpen] = useState(true);
   const [, setGameStarted] = useState(false);
   const [gameStartTime, setGameStartTime] = useState<Date | null>(null);
   const [currentTime, setCurrentTime] = useState<Date | null>(null);
@@ -682,6 +683,15 @@ export default function PresenterPage() {
 
 
   // Define fase groups
+  const introSteps = [
+    { fase: '01/01', label: 'QR & Teams', icon: '📱' },
+    { fase: '01/02', label: 'Aanmelden', icon: '🙋' },
+    { fase: '01/04', label: 'Teamnaam', icon: '🏷️' },
+    { fase: '01/05', label: 'Teamyell', icon: '📣' },
+    { fase: '01/06', label: 'Selfie Video', icon: '🤳' },
+    { fase: '01/07', label: 'Teamleider', icon: '👑' },
+  ];
+
   const faseGroups = {
     '1': { name: 'Intro', fases: ['01/01', '01/02', '01/04', '01/05', '01/06', '01/07'] },
     '7': { name: 'Zitten en Staan', fases: ['07/01', '07/05', '07/06', '07/07', '07/08', '07/09', '07/10', '07/11', '07/12', '07/13', '07/14', '07/15'] },
@@ -1733,7 +1743,53 @@ export default function PresenterPage() {
                 );
               }
 
-              // Default: 01/* (Intro), 07/* (Zitten en Staan), 10/01 (Top 3 trailer), 17/01, 17/02
+              // Intro (01/*): clickable step buttons (click or press →) above Current/Next preview
+              if (currentFase.startsWith('01/')) {
+                const activeIntroIdx = introSteps.findIndex((s) => s.fase === currentFase);
+                return (
+                  <div className="flex-1 min-h-0 h-full flex flex-col gap-3 overflow-hidden">
+                    <div className="shrink-0 bg-white/95 rounded-xl shadow-md border border-gray-200 px-3 py-2.5">
+                      <div className="flex items-center justify-between mb-2">
+                        <span className="text-xs font-extrabold uppercase tracking-wider text-[#0A1752]">
+                          Intro Stappen
+                        </span>
+                        <span className="text-[11px] text-gray-500 font-medium">
+                          Klik een stap of druk op → / ←
+                        </span>
+                      </div>
+                      <div className="grid grid-cols-3 md:grid-cols-6 gap-2">
+                        {introSteps.map((step, idx) => {
+                          const isActive = currentFase === step.fase;
+                          const isDone = activeIntroIdx > idx;
+                          return (
+                            <button
+                              key={step.fase}
+                              type="button"
+                              onClick={() => handlePhaseNavigation(step.fase)}
+                              className={`flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-lg text-xs md:text-sm font-bold border-2 transition-all active:scale-95 cursor-pointer ${
+                                isActive
+                                  ? 'bg-[#0A1752] text-white border-[#ffc857] shadow-md ring-2 ring-[#ffc857]/60'
+                                  : isDone
+                                  ? 'bg-emerald-50 text-emerald-900 border-emerald-300 hover:bg-emerald-100'
+                                  : 'bg-gray-50 text-gray-800 border-gray-200 hover:border-[#0A1752]/50 hover:bg-gray-100'
+                              }`}
+                            >
+                              <span aria-hidden="true">{isDone ? '✓' : step.icon}</span>
+                              <span className="truncate">{idx + 1}. {step.label}</span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                    <div className="flex-1 min-h-0 grid grid-cols-2 gap-4 items-center">
+                      {renderCurrentDisplayBox()}
+                      {renderNextDisplayBox(nextMedia)}
+                    </div>
+                  </div>
+                );
+              }
+
+              // Default: 07/* (Zitten en Staan), 10/01 (Top 3 trailer), 17/01, 17/02
               return (
                 <div className="flex-1 min-h-0 grid grid-cols-2 gap-4 items-center">
                   {renderCurrentDisplayBox()}
@@ -1743,22 +1799,80 @@ export default function PresenterPage() {
             })()}
           </div>
 
-          {/* Right sidebar: 6 Phase buttons that dynamically scale to 100% height */}
-          <aside className="w-24 md:w-28 shrink-0 h-full flex flex-col gap-1.5">
-            {phaseButtons.map((phase) => (
-              <button
-                key={phase.label}
-                onClick={() => handlePhaseNavigation(phase.fases[0])}
-                className={`flex-1 w-full rounded-lg text-2xl md:text-3xl font-bold text-white transition-all flex flex-col items-center justify-center select-none active:scale-95 shadow-sm ${
-                  phase.fases.includes(currentFase)
-                    ? 'bg-orange-600 shadow-md ring-2 ring-orange-400'
-                    : 'bg-orange-400 hover:bg-orange-500'
-                }`}
-              >
-                <div>{phase.label}</div>
-                <div className="text-xs font-normal opacity-90">[{phase.name}]</div>
-              </button>
-            ))}
+          {/* Right sidebar: Intro (with collapsible sub-steps like Pub) + Game Phases */}
+          <aside className="w-36 md:w-44 shrink-0 h-full flex flex-col gap-1.5 overflow-hidden">
+            {phaseButtons.map((phase) => {
+              if (phase.label === '1') {
+                const isIntroActive = phase.fases.includes(currentFase);
+                return (
+                  <div key={phase.label} className="flex flex-col gap-1 shrink-0">
+                    <div className="flex gap-1">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setIntroOpen(true);
+                          handlePhaseNavigation(phase.fases[0]);
+                        }}
+                        className={`flex-1 py-2 px-2 rounded-lg font-bold text-white transition-all flex items-center justify-center gap-1.5 select-none active:scale-95 shadow-sm cursor-pointer ${
+                          isIntroActive
+                            ? 'bg-orange-600 shadow-md ring-2 ring-orange-400'
+                            : 'bg-orange-400 hover:bg-orange-500'
+                        }`}
+                      >
+                        <span className="text-lg leading-none">1</span>
+                        <span className="text-xs font-semibold opacity-95">[{phase.name}]</span>
+                      </button>
+                      <button
+                        type="button"
+                        aria-label={introOpen ? 'Intro stappen inklappen' : 'Intro stappen tonen'}
+                        aria-expanded={introOpen}
+                        onClick={() => setIntroOpen((v) => !v)}
+                        className="w-8 shrink-0 rounded-lg bg-[#0A1752] text-[#ffc857] border border-[#ffc857]/40 grid place-items-center text-xs hover:bg-[#16296a] transition-colors cursor-pointer"
+                      >
+                        <span className={`inline-block transition-transform duration-200 ${introOpen ? 'rotate-180' : ''}`}>▾</span>
+                      </button>
+                    </div>
+                    {introOpen && (
+                      <div className="flex flex-col gap-1 pl-1">
+                        {introSteps.map((step) => {
+                          const active = currentFase === step.fase;
+                          return (
+                            <button
+                              key={step.fase}
+                              type="button"
+                              onClick={() => handlePhaseNavigation(step.fase)}
+                              className={`w-full text-left px-2 py-1.5 rounded-md text-xs font-bold transition-all flex items-center gap-1.5 active:scale-95 cursor-pointer ${
+                                active
+                                  ? 'bg-[#0A1752] text-[#ffc857] ring-2 ring-[#ffc857] shadow'
+                                  : 'bg-white/90 text-gray-800 hover:bg-orange-100 border border-gray-200'
+                              }`}
+                            >
+                              <span aria-hidden="true">{step.icon}</span>
+                              <span className="truncate">{step.label}</span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+                );
+              }
+              return (
+                <button
+                  key={phase.label}
+                  type="button"
+                  onClick={() => handlePhaseNavigation(phase.fases[0])}
+                  className={`flex-1 min-h-[38px] w-full rounded-lg text-xl md:text-2xl font-bold text-white transition-all flex flex-col items-center justify-center select-none active:scale-95 shadow-sm cursor-pointer ${
+                    phase.fases.includes(currentFase)
+                      ? 'bg-orange-600 shadow-md ring-2 ring-orange-400'
+                      : 'bg-orange-400 hover:bg-orange-500'
+                  }`}
+                >
+                  <div>{phase.label}</div>
+                  <div className="text-[11px] font-normal opacity-90">[{phase.name}]</div>
+                </button>
+              );
+            })}
           </aside>
         </main>
         {showDashboard && (
