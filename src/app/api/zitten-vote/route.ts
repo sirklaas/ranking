@@ -155,8 +155,12 @@ export async function DELETE(req: Request) {
         $autoCancel: false,
       });
 
-      for (const r of records) {
-        await pb.collection(COLLECTION).delete(r.id, { $autoCancel: false }).catch(() => {});
+      const CHUNK = 10;
+      for (let i = 0; i < records.length; i += CHUNK) {
+        const slice = records.slice(i, i + CHUNK);
+        await Promise.allSettled(
+          slice.map((r) => pb.collection(COLLECTION).delete(r.id, { $autoCancel: false }))
+        );
       }
 
       if (fase) {

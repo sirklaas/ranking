@@ -390,56 +390,100 @@ export default function PresenterPage() {
     return () => { unsub.then(u => u()).catch(() => { }); };
   }, [selectedSession?.id]);
 
-  // Lightweight fallback telemetry poll (2s) so Presenter never misses received/expected votes if PB SSE drops
+  // Lightweight single-flight fallback telemetry poll (2s) so Presenter never misses received/expected votes if PB SSE drops
   useEffect(() => {
     if (currentView !== 'game' || !selectedSession?.id) return;
     let active = true;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    let activeController: AbortController | null = null;
     const sessionId = selectedSession.id;
 
-    const pollTelemetry = async () => {
+    const scheduleNext = () => {
+      if (!active) return;
+      timer = setTimeout(() => {
+        void runCycle();
+      }, 2000);
+    };
+
+    const runCycle = async () => {
+      if (!active) return;
+      const controller = new AbortController();
+      activeController = controller;
+      const timeoutId = setTimeout(() => controller.abort(), 5000);
+
       try {
+        const tasks: Promise<void>[] = [];
+
         // Never overwrite Presenter's local phase/module state while durable cues are still waiting to sync!
         const queueBusy = (cueQueueRef.current?.items?.length || 0) > 0 || cueQueueRef.current?.inFlight;
         if (!queueBusy && Date.now() - localWriteTs.current >= 2500) {
-          const sRes = await fetch(`/api/session-state?id=${encodeURIComponent(sessionId)}`);
-          if (active && sRes.ok) {
-            const sData = await sRes.json();
-            setCueSyncState((prev) => ({ ...prev, staleServer: Boolean(sData?.stale) }));
-            if (sData?.session && sData.session.id === sessionId && !sData?.stale) {
-              syncStoredCueVersion(sessionId, extractCueVersion(sData.session));
-              setSelectedSession((prev) => (prev ? { ...prev, ...sData.session } : prev));
-            }
-          }
+          tasks.push(
+            fetch(`/api/session-state?id=${encodeURIComponent(sessionId)}`, {
+              signal: controller.signal,
+              cache: 'no-store',
+            }).then(async (sRes) => {
+              if (!active || !sRes.ok) return;
+              const sData = await sRes.json();
+              if (!active) return;
+              setCueSyncState((prev) => ({ ...prev, staleServer: Boolean(sData?.stale) }));
+              if (sData?.session && sData.session.id === sessionId && !sData?.stale) {
+                syncStoredCueVersion(sessionId, extractCueVersion(sData.session));
+                setSelectedSession((prev) => (prev ? { ...prev, ...sData.session } : prev));
+              }
+            })
+          );
         }
 
         if (currentFase.startsWith('07/') && currentFase !== '07/01') {
-          const zRes = await fetch(`/api/zitten-vote?sessionId=${encodeURIComponent(sessionId)}&fase=${encodeURIComponent(currentFase)}`);
-          if (active && zRes.ok) {
-            const zData = await zRes.json();
-            setLiveZittenTally({
-              red: Number(zData.red) || 0,
-              blue: Number(zData.blue) || 0,
-              total: Number(zData.total) || 0,
-            });
-          }
+          tasks.push(
+            fetch(`/api/zitten-vote?sessionId=${encodeURIComponent(sessionId)}&fase=${encodeURIComponent(currentFase)}`, {
+              signal: controller.signal,
+              cache: 'no-store',
+            }).then(async (zRes) => {
+              if (!active || !zRes.ok) return;
+              const zData = await zRes.json();
+              if (!active) return;
+              setLiveZittenTally({
+                red: Number(zData.red) || 0,
+                blue: Number(zData.blue) || 0,
+                total: Number(zData.total) || 0,
+              });
+            })
+          );
         } else if (currentFase === '13/02' || currentFase === '13/03') {
           const polarity = currentFase === '13/02' ? 'positive' : 'negative';
-          const kRes = await fetch(`/api/krakende-vote?sessionId=${encodeURIComponent(sessionId)}&fase=${polarity}`);
-          if (active && kRes.ok) {
-            const kData = await kRes.json();
-            setLiveKrakendeCount(Array.isArray(kData?.votes) ? kData.votes.length : 0);
-          }
+          tasks.push(
+            fetch(`/api/krakende-vote?sessionId=${encodeURIComponent(sessionId)}&fase=${polarity}`, {
+              signal: controller.signal,
+              cache: 'no-store',
+            }).then(async (kRes) => {
+              if (!active || !kRes.ok) return;
+              const kData = await kRes.json();
+              if (!active) return;
+              setLiveKrakendeCount(Array.isArray(kData?.votes) ? kData.votes.length : 0);
+            })
+          );
+        }
+
+        if (tasks.length > 0) {
+          await Promise.allSettled(tasks);
         }
       } catch {
-        // ignore transient network error
+        // ignore transient network/abort error
+      } finally {
+        clearTimeout(timeoutId);
+        if (activeController === controller) {
+          activeController = null;
+        }
+        scheduleNext();
       }
     };
 
-    void pollTelemetry();
-    const interval = setInterval(pollTelemetry, 2000);
+    void runCycle();
     return () => {
       active = false;
-      clearInterval(interval);
+      if (timer) clearTimeout(timer);
+      activeController?.abort();
     };
   }, [currentView, selectedSession?.id, currentFase]);
 

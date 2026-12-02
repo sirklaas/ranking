@@ -152,6 +152,10 @@ export default function PlayerPage() {
   const [leaderVoteStatus, setLeaderVoteStatus] = useState<'idle' | 'sending' | 'saved' | 'failed'>('idle');
   const [pendingLeaderName, setPendingLeaderName] = useState<string | null>(null);
   const [leaderVoteError, setLeaderVoteError] = useState<string | null>(null);
+  const [joinStatus, setJoinStatus] = useState<'idle' | 'sending' | 'saved' | 'failed'>('idle');
+  const [pendingJoinName, setPendingJoinName] = useState<string | null>(null);
+  const [joinError, setJoinError] = useState<string | null>(null);
+  const lastJoinReconcileRef = useRef<number>(0);
   const [mobileDataAcked, setMobileDataAcked] = useState<boolean>(false);
   const [connectionStatus, setConnectionStatus] = useState<'ok' | 'stale' | 'offline'>('ok');
   const lastEtagRef = useRef<string>('');
@@ -747,36 +751,104 @@ export default function PlayerPage() {
   }, [currentSession, teamNumber, selectedPlayerName, votedTeamLeader]);
 
   const handleNameSelection = async (name: string) => {
-    setSelectedPlayerName(name);
-    // Store in localStorage for persistence
-    const savedStr = localStorage.getItem(getPlayerStorageKey('rankingPlayerData'));
-    let existing = {};
-    try { existing = JSON.parse(savedStr || '{}'); } catch (e) { }
-    const data = {
-      ...existing,
-      teamNumber,
-      playerName: name
-    };
-    setPlayerData(data as any);
-    localStorage.setItem(getPlayerStorageKey('rankingPlayerData'), JSON.stringify(data));
+    if (joinStatus === 'sending') return;
+    if (!currentSession?.id) {
+      setJoinStatus('failed');
+      setPendingJoinName(name);
+      setJoinError('Geen actieve show-sessie gevonden. Probeer opnieuw.');
+      return;
+    }
 
-    // Register this player on the server session so the display shows the blue dot
-    if (currentSession?.id) {
+    setJoinStatus('sending');
+    setPendingJoinName(name);
+    setJoinError(null);
+
+    const maxAttempts = 2;
+    let lastError = 'Verbinding met show-server mislukt.';
+
+    for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 8000);
       try {
-        await fetch('/api/session-state', {
+        const res = await fetch('/api/session-state', {
           method: 'PATCH',
           headers: { 'Content-Type': 'application/json' },
+          signal: controller.signal,
           body: JSON.stringify({
             id: currentSession.id,
             action: 'join_player',
-            playerName: name
+            playerName: name,
           }),
         });
-      } catch (err) {
-        console.warn('Failed to notify server of player join:', err);
+        clearTimeout(timeoutId);
+
+        const json = await res.json().catch(() => ({}));
+        if (res.ok && json?.success !== false) {
+          // Only persist and confirm after server acknowledgement
+          const savedStr = localStorage.getItem(getPlayerStorageKey('rankingPlayerData'));
+          let existing = {};
+          try { existing = JSON.parse(savedStr || '{}'); } catch { }
+          const data = {
+            ...existing,
+            teamNumber,
+            playerName: name,
+          };
+          setPlayerData(data as any);
+          localStorage.setItem(getPlayerStorageKey('rankingPlayerData'), JSON.stringify(data));
+          setSelectedPlayerName(name);
+          setJoinStatus('saved');
+          setPendingJoinName(null);
+          setJoinError(null);
+          return;
+        }
+
+        lastError = json?.error || `Serverfout (${res.status})`;
+        if (res.status >= 400 && res.status < 500 && res.status !== 408 && res.status !== 429) {
+          break;
+        }
+      } catch (err: unknown) {
+        clearTimeout(timeoutId);
+        lastError =
+          (err as { name?: string })?.name === 'AbortError'
+            ? 'Time-out (trage verbinding). Tik op opnieuw.'
+            : 'Geen verbinding met de show-server.';
+      }
+
+      if (attempt + 1 < maxAttempts) {
+        await new Promise((resolve) => setTimeout(resolve, 700));
       }
     }
+
+    setJoinStatus('failed');
+    setJoinError(lastError);
   };
+
+  // Reconcile joined_players after reconnect or page reload if this phone's name is missing on the server
+  useEffect(() => {
+    if (!currentSession?.id || !selectedPlayerName) return;
+    if (currentSession.current_fase === '01/01') return;
+    const joinedList = Array.isArray(currentSession.joined_players) ? currentSession.joined_players : null;
+    if (!joinedList || joinedList.includes(selectedPlayerName)) return;
+
+    const now = Date.now();
+    if (now - lastJoinReconcileRef.current < 6000) return;
+    lastJoinReconcileRef.current = now;
+
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 8000);
+    fetch('/api/session-state', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      signal: controller.signal,
+      body: JSON.stringify({
+        id: currentSession.id,
+        action: 'join_player',
+        playerName: selectedPlayerName,
+      }),
+    })
+      .catch(() => {})
+      .finally(() => clearTimeout(timeoutId));
+  }, [currentSession?.id, currentSession?.current_fase, currentSession?.joined_players, selectedPlayerName]);
 
   const phoneStateMarker = <span hidden data-ranking-phone={JSON.stringify({
     sessionId: currentSession?.id, fase: currentSession?.current_fase, phase: currentPhase,
@@ -1214,6 +1286,51 @@ export default function PlayerPage() {
               </button>
             </div>
           )}
+          {/* Sending / Failed Player Join View (never confirm before server acknowledgement) */}
+          {currentPhase === 'name' && !selectedPlayerName && (joinStatus === 'sending' || joinStatus === 'failed') && (
+            <div className="w-full h-full flex flex-col items-center justify-center px-4 text-center">
+              <div className="bg-white/20 backdrop-blur-md px-6 py-6 rounded-2xl border-2 border-white/40 shadow-xl text-white max-w-xs w-full flex flex-col items-center gap-3">
+                {joinStatus === 'sending' ? (
+                  <>
+                    <div className="w-14 h-14 rounded-full border-4 border-white/30 border-t-white animate-spin" />
+                    <div className="text-xl font-bold uppercase">Aanmelden…</div>
+                    <div className="text-2xl font-black text-yellow-300 uppercase">{pendingJoinName}</div>
+                  </>
+                ) : (
+                  <>
+                    <div className="w-14 h-14 rounded-2xl bg-red-600 border border-white/40 flex items-center justify-center text-3xl font-bold">
+                      !
+                    </div>
+                    <div className="text-xl font-bold uppercase">Aanmelden niet gelukt</div>
+                    <div className="text-yellow-300 font-bold text-lg">{pendingJoinName}</div>
+                    <div className="text-xs text-red-200">{joinError}</div>
+                    {pendingJoinName && (
+                      <button
+                        type="button"
+                        data-jef-action="join-retry"
+                        onClick={() => void handleNameSelection(pendingJoinName)}
+                        className="w-full py-3 px-4 rounded-xl bg-amber-400 text-gray-950 font-extrabold text-base uppercase tracking-wide shadow-lg active:scale-95 transition-all"
+                      >
+                        ↻ Opnieuw aanmelden
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setJoinStatus('idle');
+                        setJoinError(null);
+                        setPendingJoinName(null);
+                      }}
+                      className="text-xs underline text-white/80 hover:text-white"
+                    >
+                      Andere naam kiezen
+                    </button>
+                  </>
+                )}
+              </div>
+            </div>
+          )}
+
           {/* Confirmed Player View: Once a player assigns their name, that phone is assigned to that player. Rest of the names are not there anymore! */}
           {currentPhase === 'name' && selectedPlayerName && (
             <div className="w-full h-full flex flex-col items-center justify-center px-4 text-center">
@@ -1306,7 +1423,7 @@ export default function PlayerPage() {
           )}
 
           {/* Grid of names: shown during 'name' phase (if player hasn't chosen yet) OR during 'teamleader' phase (if not voted yet) */}
-          {((currentPhase === 'name' && !selectedPlayerName) || ((currentPhase === 'teamleader' || currentSession?.current_fase === '01/07') && !votedTeamLeader && leaderVoteStatus === 'idle')) && teamNumber && teamMembers.length > 0 && (
+          {((currentPhase === 'name' && !selectedPlayerName && joinStatus === 'idle') || ((currentPhase === 'teamleader' || currentSession?.current_fase === '01/07') && !votedTeamLeader && leaderVoteStatus === 'idle')) && teamNumber && teamMembers.length > 0 && (
             <div className="w-full h-full flex flex-col overflow-y-auto">
               {(() => {
                 const isLeaderPhase = currentPhase === 'teamleader' || currentSession?.current_fase === '01/07';

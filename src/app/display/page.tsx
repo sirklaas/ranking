@@ -162,15 +162,41 @@ export default function DisplayPage() {
 
   // Load the most recent session and distribute players
   const loadSessionData = useCallback(async () => {
+    const fetchSessionApi = async (url: string, attempts = 2, timeoutMs = 6000): Promise<{ session: RankingSession; stale?: boolean }> => {
+      let lastErr: unknown = null;
+      for (let attempt = 0; attempt < attempts; attempt += 1) {
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), timeoutMs);
+        try {
+          const response = await fetch(url, { signal: controller.signal, cache: 'no-store' });
+          clearTimeout(timer);
+          if (!response.ok) {
+            const errBody = await response.json().catch(() => ({}));
+            throw new Error(errBody?.error || `HTTP ${response.status}`);
+          }
+          const json = await response.json();
+          if (!json?.session) {
+            throw new Error('Geen sessiegegevens ontvangen.');
+          }
+          return { session: json.session as RankingSession, stale: Boolean(json.stale) };
+        } catch (err) {
+          clearTimeout(timer);
+          lastErr = err;
+          if (attempt + 1 < attempts) {
+            await new Promise((resolve) => setTimeout(resolve, 600));
+          }
+        }
+      }
+      throw lastErr instanceof Error ? lastErr : new Error('Failed to load session data');
+    };
+
     try {
       setIsLoading(true);
       setError(null);
 
       const explicitSession = new URLSearchParams(window.location.search).get('session');
       if (explicitSession) {
-        const response = await fetch(`/api/session-state?id=${encodeURIComponent(explicitSession)}`);
-        if (!response.ok) throw new Error('Deze sessie is niet gevonden.');
-        const { session } = await response.json();
+        const { session } = await fetchSessionApi(`/api/session-state?id=${encodeURIComponent(explicitSession)}`);
         lockedSessionId.current = session.id;
         setSessionMismatchId(null);
         setCurrentSession(session);
@@ -180,6 +206,26 @@ export default function DisplayPage() {
         return;
       }
 
+      // Prefer cached Next.js session API first (never hit PocketBase directly from browser unless API is unreachable).
+      // Never auto-reset joined_players on reload — resets must be explicit presenter actions.
+      try {
+        const { session, stale } = await fetchSessionApi('/api/session-state?id=latest');
+        setCurrentSession(session);
+        localCueVersionRef.current = Math.max(localCueVersionRef.current, extractCueVersion(session));
+        setPlayersByTeam(getTeamAssignments(session));
+        setGameCode(session.id);
+        if (stale) {
+          setPollDebug((prev) => ({
+            ...prev,
+            lastPbFase: `${session.current_fase || '?'}(stale)`,
+          }));
+        }
+        return;
+      } catch (apiErr) {
+        console.warn('[Display] /api/session-state?id=latest unavailable, falling back to direct PocketBase:', apiErr);
+      }
+
+      // Fallback to direct PocketBase only if the Next.js API route itself is unreachable
       const sessions = (await rankingService.getAllSessions()).filter(session => !isJefRehearsal(session));
       if (sessions.length === 0) {
         setError('No active sessions found');
@@ -187,44 +233,16 @@ export default function DisplayPage() {
       }
 
       const latestShallow = sessions[0] as unknown as RankingSession;
-      let resolvedSessionId = latestShallow.id;
-      // Fetch fresh session via server API to ensure joined_players & latest state
+      let resolvedSession: RankingSession = latestShallow;
       try {
-        const res = await fetch('/api/session-state?id=latest');
-        if (res.ok) {
-          const json = await res.json();
-          if (json?.session) {
-            resolvedSessionId = json.session.id;
-            // If on 01/01 and there are joined players from previous test/show, clear them
-            if (json.session.current_fase === '01/01' && Array.isArray(json.session.joined_players) && json.session.joined_players.length > 0) {
-              fetch('/api/session-state', {
-                method: 'PATCH',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ id: json.session.id, action: 'reset_joined_players' })
-              }).catch(() => {});
-              json.session.joined_players = [];
-            }
-            setCurrentSession(json.session);
-            localCueVersionRef.current = Math.max(localCueVersionRef.current, extractCueVersion(json.session));
-            const teamAssignments = getTeamAssignments(json.session);
-            setPlayersByTeam(teamAssignments);
-          }
-        }
+        resolvedSession = (await rankingService.getSessionById(latestShallow.id)) as unknown as RankingSession;
       } catch {
-        // Fallback to PB client direct if API route is unavailable
-        try {
-          const full = await rankingService.getSessionById(latestShallow.id);
-          resolvedSessionId = full.id;
-          setCurrentSession(full as unknown as RankingSession);
-        } catch {
-          setCurrentSession(latestShallow);
-        }
-        const teamAssignments = getTeamAssignments(latestShallow);
-        setPlayersByTeam(teamAssignments);
+        resolvedSession = latestShallow;
       }
-
-      // Always bind QR code to real session ID so findSessionForCode resolves deterministically
-      setGameCode(resolvedSessionId);
+      setCurrentSession(resolvedSession);
+      localCueVersionRef.current = Math.max(localCueVersionRef.current, extractCueVersion(resolvedSession));
+      setPlayersByTeam(getTeamAssignments(resolvedSession));
+      setGameCode(resolvedSession.id);
 
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load session data');
@@ -331,9 +349,6 @@ export default function DisplayPage() {
           setPlayersByTeam(getTeamAssignments(reconciled));
           setSessionMismatchId(null);
           return reconciled;
-        }
-        if (reconciled.current_fase === '01/01' && prev.current_fase !== '01/01') {
-          reconciled.joined_players = [];
         }
         if (
           reconciled.current_fase === prev.current_fase &&

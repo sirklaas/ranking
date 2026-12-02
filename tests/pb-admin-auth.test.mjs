@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import { authenticatePocketBaseAdmin } from '../src/lib/pbAdminAuth.ts';
+import { attachAutoReauth } from '../src/lib/pbServer.ts';
 
 function createPocketBaseStub() {
   const saved = [];
@@ -63,4 +64,55 @@ test('falls back to the PocketBase 0.22 admin login route on a 404', async () =>
     'https://example.test/api/admins/auth-with-password',
   ]);
   assert.deepEqual(saved, [{ token: 'legacy-token', record: admin }]);
+});
+
+test('attachAutoReauth recovers once on 401 and succeeds on retry', async () => {
+  let sendCalls = 0;
+  let reauthCalls = 0;
+
+  const fakePb = {
+    async send(path) {
+      sendCalls += 1;
+      if (sendCalls === 1) {
+        const err = new Error('Unauthorized');
+        err.status = 401;
+        throw err;
+      }
+      return { ok: true, path };
+    },
+  };
+
+  attachAutoReauth(fakePb, async () => {
+    reauthCalls += 1;
+  });
+
+  const result = await fakePb.send('/api/collections/ranking/records/abc', {});
+  assert.deepEqual(result, { ok: true, path: '/api/collections/ranking/records/abc' });
+  assert.equal(sendCalls, 2);
+  assert.equal(reauthCalls, 1);
+});
+
+test('attachAutoReauth does not loop infinitely if retry also returns 401', async () => {
+  let sendCalls = 0;
+  let reauthCalls = 0;
+
+  const fakePb = {
+    async send() {
+      sendCalls += 1;
+      const err = new Error('Still unauthorized');
+      err.status = 401;
+      throw err;
+    },
+  };
+
+  attachAutoReauth(fakePb, async () => {
+    reauthCalls += 1;
+  });
+
+  await assert.rejects(
+    () => fakePb.send('/api/collections/ranking/records/abc', {}),
+    /Still unauthorized/
+  );
+  assert.equal(sendCalls, 2);
+  assert.equal(reauthCalls, 1);
 });

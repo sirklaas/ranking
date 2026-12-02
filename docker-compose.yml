@@ -8,6 +8,8 @@ services:
     restart: always
     ports:
       - "127.0.0.1:${RANKING_HOST_PORT:-3000}:3000"
+    volumes:
+      - ./data/snapshots:/app/data/snapshots
     deploy:
       resources:
         limits:

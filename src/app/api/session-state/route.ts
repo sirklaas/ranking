@@ -12,9 +12,9 @@ import { buildCompactPhoneSession } from '@/lib/phonePayload.mjs';
 import { extractClientIp, noteRequest, notePbCall, noteWriteFailure } from '@/lib/serverMetrics';
 import {
   resetEndgameSession,
-  createEmptyEndgameSession,
   syncEndgameSessionFromRecord,
 } from '@/lib/endgameSession';
+import { createSessionSnapshot } from '@/lib/snapshots';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
@@ -171,6 +171,11 @@ export async function PATCH(req: Request) {
 
     // Specific action: Reset all joined players and game data (e.g. on 01/01 / new run)
     if (body.action === 'reset_joined_players') {
+      try {
+        await createSessionSnapshot(id, 'before_reset_joined_players', 'presenter');
+      } catch (snapErr) {
+        console.warn('[session-state] Pre-reset snapshot failed:', snapErr);
+      }
       const freshEndgame = resetEndgameSession(id, 'trailer');
       const resetPayload: Record<string, unknown> = {
         joined_players: [],
@@ -183,14 +188,18 @@ export async function PATCH(req: Request) {
       };
       const updated = await pb.collection('ranking').update(id, resetPayload, { $autoCancel: false });
 
-      // Also wipe zitten_votes collection records for this session
+      // Also wipe zitten_votes collection records for this session in bounded parallel chunks
       try {
         const zittenVotes = await pb.collection('zitten_votes').getFullList({
           filter: `session_id="${id}"`,
           $autoCancel: false,
         });
-        for (const zv of zittenVotes) {
-          await pb.collection('zitten_votes').delete(zv.id, { $autoCancel: false }).catch(() => {});
+        const CHUNK = 10;
+        for (let i = 0; i < zittenVotes.length; i += CHUNK) {
+          const slice = zittenVotes.slice(i, i + CHUNK);
+          await Promise.allSettled(
+            slice.map((zv) => pb.collection('zitten_votes').delete(zv.id, { $autoCancel: false }))
+          );
         }
       } catch (err) {
         console.warn('[session-state] Error clearing zitten_votes:', err);
@@ -234,28 +243,13 @@ export async function PATCH(req: Request) {
       typeof body.cueTs === 'number' ? body.cueTs : Date.now()
     );
 
-    // Automatically reset joined_players when entering 01/01
-    if (data.current_fase === '01/01') {
-      data.joined_players = [];
-      data.teamleaders = {};
-      data.endgame_state = createEmptyEndgameSession('trailer');
-    }
-
-    // Automatically delete counter data on each new slide in Zitten & Staan (07/*)
-    if (typeof data.current_fase === 'string' && data.current_fase.startsWith('07/')) {
-      try {
-        const slideFase = data.current_fase;
-        const oldVotes = await pb.collection('zitten_votes').getFullList({
-          filter: `session_id="${id}" && fase="${slideFase}"`,
-          $autoCancel: false,
-        });
-        for (const v of oldVotes) {
-          await pb.collection('zitten_votes').delete(v.id, { $autoCancel: false }).catch(() => {});
-        }
-      } catch (err) {
-        console.warn('[session-state] Error clearing slide zitten votes:', err);
-      }
-    }
+    const transitionCutoffIso = new Date().toISOString().replace('T', ' ');
+    const slideFaseToClean =
+      typeof data.current_fase === 'string' &&
+      data.current_fase.startsWith('07/') &&
+      data.current_fase !== currentRecord.current_fase
+        ? data.current_fase
+        : null;
 
     console.log('[session-state] PATCH input:', id, `v${nextCueVersion}`, JSON.stringify(data));
 
@@ -267,6 +261,29 @@ export async function PATCH(req: Request) {
 
     // Write-through cache: immediately update shared RAM cache with the fresh record
     setCachedSession(id, updated as unknown as Record<string, unknown>, { isLatest: false });
+
+    // Clean up prior zitten_votes for this slide asynchronously (outside the ranking cue lock)
+    // and only for votes created strictly before this slide transition so new votes are never deleted.
+    if (slideFaseToClean) {
+      void withSessionMutation(`${id}:zitten`, async () => {
+        try {
+          const cleanupPb = await getServerPocketBase();
+          const oldVotes = await cleanupPb.collection('zitten_votes').getFullList({
+            filter: `session_id="${id}" && fase="${slideFaseToClean}" && created < "${transitionCutoffIso}"`,
+            $autoCancel: false,
+          });
+          const CHUNK = 10;
+          for (let i = 0; i < oldVotes.length; i += CHUNK) {
+            const slice = oldVotes.slice(i, i + CHUNK);
+            await Promise.allSettled(
+              slice.map((v) => cleanupPb.collection('zitten_votes').delete(v.id, { $autoCancel: false }))
+            );
+          }
+        } catch (err) {
+          console.warn('[session-state] Background zitten_votes cleanup failed:', err);
+        }
+      });
+    }
 
     return NextResponse.json({
       success: true,

@@ -3,10 +3,13 @@ import { getServerPocketBase } from '@/lib/pbServer';
 import {
   loadEndgameSession,
   saveEndgameSession,
+  saveEndgameSessionDurable,
   resetEndgameSession,
+  getEndgamePersistenceStatus,
   applyRankingCardMunten,
   type EndgameStage,
 } from '@/lib/endgameSession';
+import { createSessionSnapshot } from '@/lib/snapshots';
 import { withSessionMutation } from '@/lib/sessionMutation.mjs';
 import { getFinaleCards, showIdFromHeadings } from '../../../../rankingengine/packs.ts';
 
@@ -109,6 +112,7 @@ export async function GET(req: NextRequest) {
       showId: meta.showId,
       nrTeams: meta.nrTeams,
       showname: meta.showname,
+      persistence: getEndgamePersistenceStatus(sessionId),
     },
     { headers: { 'Cache-Control': 'no-store' } }
   );
@@ -156,9 +160,19 @@ export async function POST(req: NextRequest) {
       }
 
       if (action === 'reset') {
+        try {
+          await createSessionSnapshot(sessionId, 'before_endgame_reset', 'presenter');
+        } catch (snapErr) {
+          console.warn('[api/endgame] Pre-reset snapshot failed:', snapErr);
+        }
         const fresh = resetEndgameSession(sessionId, 'idle');
         metaCache.delete(sessionId);
-        return NextResponse.json({ ok: true, ...fresh, nrTeams: meta.nrTeams });
+        return NextResponse.json({
+          ok: true,
+          ...fresh,
+          nrTeams: meta.nrTeams,
+          persistence: getEndgamePersistenceStatus(sessionId),
+        });
       }
 
       if (action === 'set_munten') {
@@ -233,8 +247,8 @@ export async function POST(req: NextRequest) {
             session.usedCards.push(session.activeCardId);
           }
           session.stage = 'revealed';
-          const saved = saveEndgameSession(sessionId, session);
-          return NextResponse.json({ ok: true, ...saved, nrTeams: meta.nrTeams });
+          const { session: saved, persistence } = await saveEndgameSessionDurable(sessionId, session);
+          return NextResponse.json({ ok: true, ...saved, nrTeams: meta.nrTeams, persistence });
         }
 
         if (session.stage === 'revealed') {
@@ -260,8 +274,8 @@ export async function POST(req: NextRequest) {
               }
             }
             session.stage = 'calculated';
-            const saved = saveEndgameSession(sessionId, session);
-            return NextResponse.json({ ok: true, ...saved, nrTeams: meta.nrTeams });
+            const { session: saved, persistence } = await saveEndgameSessionDurable(sessionId, session);
+            return NextResponse.json({ ok: true, ...saved, nrTeams: meta.nrTeams, persistence });
           }
 
           session.stage = 'idle';
