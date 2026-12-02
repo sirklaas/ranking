@@ -28,8 +28,8 @@ public/endgame/*.m4a
 public/endgame/*.mp3
 public/endgame/sfx
 public/**/*_original_backup
-public/**/*-headroom.png
 public/*.png
+!public/teamx-join-3070cf2.png
 public/*.pdf
 public/*.md
 **/*.afdesign
