@@ -752,21 +752,27 @@ export default function DisplayPage() {
                       padding: '0 4px'
                     }}
                   >
-                    {/* Team Circle with outline */}
+                    {/* Team Circle with crisp show-matched ring */}
                     <div
-                      className="bg-zinc-950 rounded-full flex items-center justify-center mb-2 shadow-[0_0_20px_rgba(var(--show-glow-rgb),0.35)]"
+                      className={`rounded-full flex items-center justify-center mb-2.5 shadow-[0_6px_22px_rgba(0,0,0,0.45)] ${
+                        isCreepy ? 'bg-[#1a0526]' : 'bg-white'
+                      }`}
                       style={{
                         width: `min(100px, calc((100vw - 6rem) / ${currentSession.nr_teams}))`,
                         height: `min(100px, calc((100vw - 6rem) / ${currentSession.nr_teams}))`,
-                        border: '6px solid #f97316',
+                        border: isCreepy
+                          ? '6px solid #f97316'
+                          : activeShowId === 'christmas'
+                          ? '6px solid #facc15'
+                          : '6px solid #ff2d86',
                         minWidth: '60px',
                         minHeight: '60px'
                       }}
                     >
                       <span
-                        className="font-bold text-orange-400"
+                        className={`font-extrabold ${isCreepy ? 'text-orange-400' : 'text-[#0A1752]'}`}
                         style={{
-                          fontSize: `min(2.5rem, calc((100vw - 12rem) / ${currentSession.nr_teams} * 0.35))`
+                          fontSize: `min(2.6rem, calc((100vw - 12rem) / ${currentSession.nr_teams} * 0.38))`
                         }}
                       >
                         {teamNumber}
@@ -822,21 +828,26 @@ export default function DisplayPage() {
                             return (
                               <div
                                 key={player}
-                                className={`absolute left-1 right-1 rounded-lg text-center border shadow-md overflow-hidden flex items-center justify-center ${isLeader
-                                  ? 'bg-gradient-to-r from-orange-500 via-amber-400 to-orange-500 text-black border-amber-200 z-10 shadow-[0_0_20px_rgba(var(--show-glow-rgb),0.7)]'
-                                  : 'bg-gradient-to-r from-zinc-900 via-zinc-800 to-zinc-900 text-orange-200 border-orange-500/30'
+                                className={`absolute left-1 right-1 rounded-lg text-center border-2 border-white shadow-[0_4px_14px_rgba(0,0,0,0.4)] overflow-hidden flex items-center justify-center ${
+                                  isLeader
+                                    ? 'bg-gradient-to-r from-[#f59e0b] via-[#fde047] to-[#f59e0b] text-[#0A1752] z-10 font-bold'
+                                    : isCreepy
+                                    ? 'bg-gradient-to-r from-[#3b0764] via-[#581c87] to-[#3b0764] text-white'
+                                    : activeShowId === 'christmas'
+                                    ? 'bg-gradient-to-r from-[#0e2a6d] via-[#1d4ed8] to-[#0e2a6d] text-white'
+                                    : 'bg-gradient-to-r from-[#1e1b6e] via-[#4338ca] to-[#1e1b6e] text-white'
                                 }`}
                                 style={{
                                   fontFamily: 'Barlow Semi Condensed, sans-serif',
-                                  fontWeight: 400,
-                                  fontSize: `min(28px, calc(${slotHeight}px * 0.45))`,
+                                  fontWeight: isLeader ? 700 : 500,
+                                  fontSize: `min(28px, calc(${slotHeight}px * 0.46))`,
                                   height: `${slotHeight - gapPx}px`,
                                   padding: '0 8px',
                                   lineHeight: '1',
                                   top: `${originalSlot * slotHeight}px`,
                                   transform: `translateY(${slotDiff * slotHeight}px)`,
                                   transition: 'transform 1.2s cubic-bezier(0.4, 0, 0.2, 1), background 1s ease, box-shadow 1s ease',
-                                  boxShadow: isLeader ? '0 0 25px rgba(249, 115, 22, 0.6)' : undefined,
+                                  boxShadow: isLeader ? '0 0 26px rgba(253, 224, 71, 0.75)' : undefined,
                                 }}
                               >
                                 <span className="block truncate w-full px-2" style={{ fontFamily: 'Barlow Semi Condensed, sans-serif', fontWeight: 400 }}>

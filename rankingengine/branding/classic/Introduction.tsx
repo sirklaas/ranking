@@ -29,20 +29,24 @@ export default function ClassicIntroduction({
   const mediaOrigin = useDisplayMediaOrigin();
   const isChristmas = pack.id === 'christmas';
 
+  const stageBase = isChristmas
+    ? 'radial-gradient(ellipse at top, #0c235c 0%, #050d26 100%)'
+    : 'radial-gradient(ellipse at top, #1b1464 0%, #090628 100%)';
+
   const blobA = isChristmas
-    ? 'radial-gradient(circle, rgba(220, 38, 80, 0.55) 0%, rgba(220, 38, 80, 0) 68%)'
-    : 'radial-gradient(circle, rgba(255, 45, 134, 0.58) 0%, rgba(255, 45, 134, 0) 68%)';
+    ? 'radial-gradient(circle, rgba(37, 99, 235, 0.62) 0%, rgba(37, 99, 235, 0) 68%)'
+    : 'radial-gradient(circle, rgba(255, 45, 134, 0.62) 0%, rgba(255, 45, 134, 0) 68%)';
   const blobB = isChristmas
-    ? 'radial-gradient(circle, rgba(250, 204, 21, 0.42) 0%, rgba(250, 204, 21, 0) 68%)'
-    : 'radial-gradient(circle, rgba(124, 58, 237, 0.62) 0%, rgba(124, 58, 237, 0) 68%)';
+    ? 'radial-gradient(circle, rgba(56, 189, 248, 0.42) 0%, rgba(56, 189, 248, 0) 68%)'
+    : 'radial-gradient(circle, rgba(139, 92, 246, 0.62) 0%, rgba(139, 92, 246, 0) 68%)';
   const blobC = isChristmas
-    ? 'radial-gradient(circle, rgba(30, 64, 175, 0.55) 0%, rgba(30, 64, 175, 0) 68%)'
-    : 'radial-gradient(circle, rgba(251, 191, 36, 0.36) 0%, rgba(251, 191, 36, 0) 68%)';
+    ? 'radial-gradient(circle, rgba(250, 204, 21, 0.34) 0%, rgba(250, 204, 21, 0) 68%)'
+    : 'radial-gradient(circle, rgba(56, 189, 248, 0.38) 0%, rgba(56, 189, 248, 0) 68%)';
 
   return (
     <>
-      {/* Rich animated TV-studio stage background (no flashing) */}
-      <div className="absolute inset-0 overflow-hidden pointer-events-none" style={{ background: pack.colors.background }}>
+      {/* Rich animated TV-studio stage background (pure jewel tones, no flashing) */}
+      <div className="absolute inset-0 overflow-hidden pointer-events-none" style={{ background: stageBase }}>
         {/* Slowly rotating subtle stage sunburst */}
         <div
           className="absolute top-1/2 left-1/2 w-[180vmax] h-[180vmax] opacity-25"
