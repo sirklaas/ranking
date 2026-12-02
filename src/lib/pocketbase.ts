@@ -464,12 +464,16 @@ export interface KrakendeVote {
 }
 
 export const krakendeVoteService = {
-  /** Submit a vote via API route (simple INSERT, no conflicts) */
+  /** Submit a vote via API route with deterministic idempotency and server receipt check */
   async submitVote(vote: Omit<KrakendeVote, 'id'>): Promise<boolean> {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 8000);
+    const idempotencyKey = `${vote.session_id}::krakende:${vote.fase}::${vote.player_id}`;
     try {
       const res = await fetch('/api/krakende-vote', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
+        signal: controller.signal,
         body: JSON.stringify({
           sessionId: vote.session_id,
           playerId: vote.player_id,
@@ -477,12 +481,17 @@ export const krakendeVoteService = {
           teamNumber: vote.team_number,
           traitId: vote.trait_id,
           fase: vote.fase,
+          idempotencyKey,
         }),
       });
-      return res.ok;
+      if (!res.ok) return false;
+      const data = await res.json().catch(() => null);
+      return Boolean(data && data.success === true);
     } catch (e) {
       console.error('[krakendeVoteService] submitVote error:', e);
       return false;
+    } finally {
+      clearTimeout(timer);
     }
   },
 

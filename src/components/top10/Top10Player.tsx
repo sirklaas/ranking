@@ -15,7 +15,10 @@ interface Top10PlayerProps {
     mediaUrl?: string;
     faseKey?: string;
     allPlayerNames?: string[];
-    onVote: (chosenPlayerId: string, chosenPlayerName: string) => void;
+    onVote: (
+        chosenPlayerId: string,
+        chosenPlayerName: string
+    ) => Promise<{ ok: boolean; closed?: boolean; error?: string }> | void;
 }
 
 export default function Top10Player({
@@ -33,21 +36,36 @@ export default function Top10Player({
     const displayHeading = propHeading ? propHeading.replace(/\s*\/n\s*/gi, "\n") : propHeading;
     const [query, setQuery] = useState('');
     const [selected, setSelected] = useState<string | null>(null);
-    const [submitted, setSubmitted] = useState(false);
+    const [voteStatus, setVoteStatus] = useState<'idle' | 'sending' | 'saved' | 'failed'>('idle');
+    const [voteError, setVoteError] = useState<string | null>(null);
     const [showDropdown, setShowDropdown] = useState(false);
 
-    // Reset local submitted state if questionIndex or faseKey changes (prevents "Je hebt gestemd" lingering on next slide)
+    // Reset local submitted state if questionIndex or faseKey changes
     React.useEffect(() => {
-        setSubmitted(false);
+        setVoteStatus('idle');
+        setVoteError(null);
         setSelected(null);
         setQuery('');
     }, [state?.currentQuestion?.questionIndex, state?.currentFase, faseKey]);
+
+    const serverVoteCount =
+        (state?.currentQuestion as { voteCount?: number } | undefined)?.voteCount ??
+        state?.currentQuestion?.votes?.length ??
+        0;
+    React.useEffect(() => {
+        if (serverVoteCount === 0 && voteStatus === 'saved') {
+            setVoteStatus('idle');
+            setVoteError(null);
+            setSelected(null);
+        }
+    }, [serverVoteCount, voteStatus]);
 
     const isVoting = state?.currentQuestion?.phase === 'voting';
     const isResults = state?.currentQuestion?.phase === 'results';
 
     const isMatchingFase = !state?.currentFase || !faseKey || state.currentFase === faseKey;
     const alreadyVoted = isMatchingFase && hasPlayerVoted(state, playerId || '');
+    const submitted = voteStatus === 'saved';
 
     const rawPool: string[] = Array.isArray(state?.allPlayerNames) && state.allPlayerNames.length > 0
         ? state.allPlayerNames
@@ -88,15 +106,30 @@ export default function Top10Player({
         return otherPlayers.filter((name) => name.toLowerCase().includes(q));
     }, [otherPlayers, query]);
 
-    const handleSelect = (name: string) => {
-        if (submitted || alreadyVoted) return;
+    const sendVote = async (name: string) => {
+        if (voteStatus === 'sending' || voteStatus === 'saved' || alreadyVoted) return;
         setSelected(name);
         setQuery(name);
         setShowDropdown(false);
+        setVoteError(null);
+        setVoteStatus('sending');
 
-        // Trigger vote immediately on selection
-        onVote(name, name);
-        setSubmitted(true);
+        try {
+            const result = await onVote(name, name);
+            if (!result || result.ok) {
+                setVoteStatus('saved');
+            } else {
+                setVoteStatus('failed');
+                setVoteError(result.error || 'Stem niet opgeslagen. Probeer opnieuw.');
+            }
+        } catch {
+            setVoteStatus('failed');
+            setVoteError('Verbinding mislukt. Tik op Opnieuw versturen.');
+        }
+    };
+
+    const handleSelect = (name: string) => {
+        void sendVote(name);
     };
 
     const handleInputChange = (value: string) => {
@@ -120,7 +153,62 @@ export default function Top10Player({
         return <TrailerTitleCard title="Top 10" fase="17/01" />;
     }
 
-    // Already voted or just submitted
+    if (!alreadyVoted && (voteStatus === 'sending' || voteStatus === 'failed')) {
+        return (
+            <div
+                className="min-h-screen flex flex-col items-center justify-center p-6"
+                style={{
+                    fontFamily: 'Barlow Semi Condensed, sans-serif',
+                    background: 'linear-gradient(135deg, #0A1752 0%, #1a2a6c 50%, #2d3a8c 100%)',
+                }}
+            >
+                <div className="bg-[#0A1752]/95 border-2 border-white/30 rounded-2xl p-7 text-center max-w-sm w-full shadow-2xl flex flex-col items-center gap-3">
+                    {voteStatus === 'sending' ? (
+                        <>
+                            <div className="w-14 h-14 rounded-full border-4 border-white/30 border-t-white animate-spin mb-1" />
+                            <p className="text-white text-2xl uppercase tracking-wide">Stem versturen…</p>
+                            <p className="text-yellow-300 text-xl font-bold">{formatName(selected)}</p>
+                        </>
+                    ) : (
+                        <>
+                            <div className="w-14 h-14 rounded-2xl bg-red-600 flex items-center justify-center border border-white/40 text-white text-3xl font-bold">
+                                !
+                            </div>
+                            <p className="text-white text-2xl font-bold uppercase tracking-wide">
+                                Nog niet opgeslagen
+                            </p>
+                            <p className="text-yellow-300 text-lg font-semibold">
+                                Jouw keuze: {formatName(selected)}
+                            </p>
+                            <p className="text-red-200 text-sm">{voteError}</p>
+                            {selected && (
+                                <button
+                                    type="button"
+                                    data-jef-action="vote-retry"
+                                    onClick={() => void sendVote(selected)}
+                                    className="w-full py-3.5 px-5 rounded-xl bg-amber-400 hover:bg-amber-300 text-gray-950 font-extrabold text-lg uppercase tracking-wide shadow-lg active:scale-95 transition-all mt-1"
+                                >
+                                    ↻ Opnieuw versturen
+                                </button>
+                            )}
+                            <button
+                                type="button"
+                                onClick={() => {
+                                    setVoteStatus('idle');
+                                    setVoteError(null);
+                                }}
+                                className="text-white/75 hover:text-white underline text-sm mt-1"
+                            >
+                                Andere persoon kiezen
+                            </button>
+                        </>
+                    )}
+                </div>
+            </div>
+        );
+    }
+
+    // Already voted or server-acknowledged saved vote
     if (alreadyVoted || submitted) {
         const chosenName =
             selected ||

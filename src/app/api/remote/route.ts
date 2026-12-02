@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { getServerPocketBase } from '@/lib/pbServer';
+import { getLatestAudienceSession } from '@/show/rehearsal.mjs';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
@@ -93,17 +94,7 @@ async function handleRemoteAction(action: string, explicitSessionId?: string | n
   if (explicitSessionId) {
     record = await pb.collection('ranking').getOne(explicitSessionId, { $autoCancel: false });
   } else {
-    // 1. Try session with priority = 1
-    let records;
-    try {
-      records = await pb.collection('ranking').getList(1, 1, { filter: 'priority = 1', sort: '-updated', $autoCancel: false });
-    } catch {
-      records = { items: [] };
-    }
-    if (!records.items.length) {
-      records = await pb.collection('ranking').getList(1, 1, { sort: '-updated', $autoCancel: false });
-    }
-    record = records.items[0];
+    record = await getLatestAudienceSession(pb.collection('ranking'));
   }
 
   if (!record) {

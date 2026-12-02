@@ -2,6 +2,7 @@
   "id": "standard",
   "name": "RankingNW Standaard",
   "emoji": "🌟",
+  "branding": "classic",
   "colors": {
     "theme": "#f59e0b",
     "accent": "#3b82f6",
@@ -53,47 +54,146 @@
     },
     "07/05": {
       "heading": "Superfoods /n Ik zweer erbij",
-      "image": "RankingSuperfoods.m4v"
+      "image": "RankingSuperfoods.m4v",
+      "particles": [
+        "🥑",
+        "🫐",
+        "🥦",
+        "🍓",
+        "🥝",
+        "🌿"
+      ],
+      "motion": "B"
     },
     "07/06": {
       "heading": "Ik flirt soms /n om iets te krijgen",
-      "image": "RankingFlirt.m4v"
+      "image": "RankingFlirt.m4v",
+      "particles": [
+        "💋",
+        "💕",
+        "😘",
+        "😉",
+        "💘",
+        "🌹"
+      ],
+      "motion": "C"
     },
     "07/07": {
       "heading": "Houseparty /n Niks leukers dan",
-      "image": "RankingHouseparty.m4v"
+      "image": "RankingHouseparty.m4v",
+      "particles": [
+        "🎉",
+        "🪩",
+        "🎈",
+        "🍾",
+        "🎶",
+        "✨"
+      ],
+      "motion": "B"
     },
     "07/08": {
       "heading": "Socials checken /n Het eerste wat ik doe",
-      "image": "RankingSocials.m4v"
+      "image": "RankingSocials.m4v",
+      "particles": [
+        "📱",
+        "❤️",
+        "👍",
+        "💬",
+        "🔔",
+        "⭐"
+      ],
+      "motion": "C"
     },
     "07/09": {
       "heading": "Kleding /n Mijn hele salaris gaat op aan",
-      "image": "RankingKleding.m4v"
+      "image": "RankingKleding.m4v",
+      "particles": [
+        "👗",
+        "👠",
+        "👜",
+        "🕶️",
+        "👕",
+        "💳"
+      ],
+      "motion": "B"
     },
     "07/10": {
       "heading": "In een 'all-in' /n Ik zweer bij een vakantie",
-      "image": "All-In.m4v"
+      "image": "All-In.m4v",
+      "particles": [
+        "🌴",
+        "☀️",
+        "🍹",
+        "🏖️",
+        "✈️",
+        "🍉"
+      ],
+      "motion": "C"
     },
     "07/11": {
       "heading": "Sauna /n Ik vind dat zo vies",
-      "image": "RankingSauna.m4v"
+      "image": "RankingSauna.m4v",
+      "particles": [
+        "💧",
+        "♨️",
+        "🧖",
+        "🔥",
+        "🧴",
+        "💦"
+      ],
+      "motion": "B"
     },
     "07/12": {
       "heading": "Met een collega /n Heb ik weleens wat gehad",
-      "image": "RankingCollega.m4v"
+      "image": "RankingCollega.m4v",
+      "particles": [
+        "💼",
+        "☕",
+        "📎",
+        "💋",
+        "🖇️",
+        "📅"
+      ],
+      "motion": "C"
     },
     "07/13": {
       "heading": "Billen /n Ik val echt op",
-      "image": "RankingBillen.m4v"
+      "image": "RankingBillen.m4v",
+      "particles": [
+        "🍑",
+        "🍑",
+        "🍑",
+        "💥",
+        "👀",
+        "✨"
+      ],
+      "motion": "B"
     },
     "07/14": {
       "heading": "Gat in mijn hand /n Ik heb een enorm",
-      "image": "RankingGat.m4v"
+      "image": "RankingGat.m4v",
+      "particles": [
+        "💸",
+        "💶",
+        "🪙",
+        "💳",
+        "🛍️",
+        "💰"
+      ],
+      "motion": "C"
     },
     "07/15": {
       "heading": "Teveel /n Ik drink nooit",
-      "image": "RankingDrink.m4v"
+      "image": "RankingDrink.m4v",
+      "particles": [
+        "🍺",
+        "🍷",
+        "🥂",
+        "🍸",
+        "🍾",
+        "🫧"
+      ],
+      "motion": "B"
     },
     "10/01": {
       "heading": "",
@@ -108,7 +208,7 @@
       "image": "schoonzoon.webp"
     },
     "10/07": {
-      "heading": "Vliegtuig neer in de Andes. Wie eet je eerst op?",
+      "heading": "Je vliegtuig stort neer in de Andes. /n Wie eet je als eerste op?",
       "image": "andes.webp"
     },
     "10/08": {
@@ -197,11 +297,11 @@
     },
     "17/13": {
       "heading": "Wie heeft de grootste mond?",
-      "image": ""
+      "image": "grote-mond.webp"
     },
     "17/14": {
       "heading": "Wie is de grootste drama queen?",
-      "image": ""
+      "image": "drama-queen.webp"
     },
     "20/01": {
       "heading": "De Finale",
@@ -636,5 +736,10 @@
         "line2": "Brutaal"
       }
     ]
+  },
+  "endCard": "end.m4v",
+  "motionTitles": {
+    "font": "Anton",
+    "soundtrack": "zitten-soundtrack.m4a"
   }
 }

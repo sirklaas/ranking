@@ -48,3 +48,13 @@ next-env.d.ts
 *.fcarch
 *.fcarchive
 *.fcbundle
+
+# generated review sheets, scratch outputs, and image backups
+/output/
+/docs/krakende-review/
+/docs/top10-review/
+/docs/top3-review/
+/public/pics/Top10_original_backup/
+/public/pics/Top3_original_backup/
+/public/pics/Top10 Christmas/
+/public/pics/Top3 Christmas/

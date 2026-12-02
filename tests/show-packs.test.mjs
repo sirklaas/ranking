@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readdir, stat } from 'node:fs/promises';
 import {
-  listShowPacks, getShowPack, showMediaUrl, showIdFromHeadings, headingsForShow, listShowMedia, getFinaleCards,
+  listShowPacks, getShowPack, showMediaUrl, showIdFromHeadings, headingsForShow, listShowMedia, getFinaleCards, getMotionTitle,
 } from '../rankingengine/packs.ts';
 import { faseService } from '../src/lib/pocketbase.ts';
 
@@ -77,5 +77,17 @@ test('switching show drops the previous show edits but keeps session metadata', 
 test('finale card images resolve inside the show', async () => {
   for (const pack of listShowPacks()) {
     for (const card of getFinaleCards(pack.id)) assert.ok(await exists(card.image), card.image);
+  }
+});
+
+test('all three sets use motion titles for every Zitten statement and retain the intro trailer', () => {
+  for (const id of ['standard', 'halloween', 'christmas']) {
+    for (let phase = 5; phase <= 15; phase++) {
+      const motion = getMotionTitle(id, `07/${String(phase).padStart(2, '0')}`);
+      assert.equal(motion?.look, phase % 2 ? 'B' : 'C');
+      assert.ok(motion.particles.length > 0);
+      assert.equal(motion.soundtrackUrl, `/shows/${id}/media/zitten-soundtrack.m4a`);
+    }
+    assert.equal(getMotionTitle(id, '07/01'), null);
   }
 });

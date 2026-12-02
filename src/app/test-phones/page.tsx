@@ -3,7 +3,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { rankingService } from '@/lib/pocketbase';
 
-const APP_VERSION = "v9.4.51";
+const APP_VERSION = "v9.4.53";
 
 function ScaledPhone({
     phoneNum,
@@ -151,7 +151,7 @@ export default function TestPhonesPage() {
     useEffect(() => {
         if (typeof window !== 'undefined') {
             const params = new URLSearchParams(window.location.search);
-            const urlCode = params.get('code');
+            const urlCode = params.get('code') || params.get('session');
             setCode(urlCode);
 
             let active = true;
@@ -214,7 +214,7 @@ export default function TestPhonesPage() {
 
                 <div className="flex items-center gap-2.5">
                     <a
-                        href="/display"
+                        href={activeSessionId ? `/display?session=${encodeURIComponent(activeSessionId)}` : '/display'}
                         target="_blank"
                         rel="noreferrer"
                         className="px-3.5 py-1.5 bg-zinc-900 hover:bg-zinc-800 text-orange-300 text-xs font-bold rounded-lg border border-orange-500/40 transition-colors shadow-sm flex items-center gap-1.5"
@@ -222,7 +222,7 @@ export default function TestPhonesPage() {
                         🖥️ Display
                     </a>
                     <a
-                        href="/presenter"
+                        href={activeSessionId ? `/presenter?view=game&session=${encodeURIComponent(activeSessionId)}` : '/presenter'}
                         target="_blank"
                         rel="noreferrer"
                         className="px-3.5 py-1.5 bg-zinc-900 hover:bg-zinc-800 text-orange-300 text-xs font-bold rounded-lg border border-orange-500/40 transition-colors shadow-sm flex items-center gap-1.5"

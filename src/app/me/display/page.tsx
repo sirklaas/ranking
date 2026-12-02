@@ -55,12 +55,6 @@ export default function DisplayPage() {
   };
 
   useEffect(() => {
-    // Load Google Fonts
-    const link = document.createElement('link');
-    link.href = 'https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@300;400;500;600;700&display=swap';
-    link.rel = 'stylesheet';
-    document.head.appendChild(link);
-
     loadSessionData();
 
     // Keyboard controls
@@ -77,7 +71,6 @@ export default function DisplayPage() {
 
     return () => {
       document.removeEventListener('keydown', handleKeyDown);
-      document.head.removeChild(link);
     };
   }, [loadSessionData]);
 

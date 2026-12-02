@@ -7,7 +7,7 @@ services:
     container_name: ranking-app
     restart: always
     ports:
-      - "127.0.0.1:3000:3000"
+      - "127.0.0.1:${RANKING_HOST_PORT:-3000}:3000"
     deploy:
       resources:
         limits:
@@ -17,8 +17,8 @@ services:
       - NODE_ENV=production
       - PORT=3000
       - HOSTNAME=0.0.0.0
-      - NEXT_PUBLIC_POCKETBASE_URL=https://pb.pinkmilk.eu
-      - NEXT_PUBLIC_PB_URL=https://pb.pinkmilk.eu
-      - POCKETBASE_URL=https://pb.pinkmilk.eu
-      - PB_ADMIN_EMAIL=klaas@republick.nl
-      - PB_ADMIN_PASSWORD=biknu8-pyrnaB-mytvyx
+      - NEXT_PUBLIC_POCKETBASE_URL=${NEXT_PUBLIC_POCKETBASE_URL:-https://pb.pinkmilk.eu}
+      - NEXT_PUBLIC_PB_URL=${NEXT_PUBLIC_PB_URL:-https://pb.pinkmilk.eu}
+      - POCKETBASE_URL=${POCKETBASE_URL:-https://pb.pinkmilk.eu}
+      - PB_ADMIN_EMAIL=${PB_ADMIN_EMAIL}
+      - PB_ADMIN_PASSWORD=${PB_ADMIN_PASSWORD}

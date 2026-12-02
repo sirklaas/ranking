@@ -4,6 +4,8 @@ import Image from 'next/image';
 import type { FaseCommonProps } from '@/types/fases';
 import TrailerTitleCard from '@/components/common/TrailerTitleCard';
 import { ShowLogo } from '@/show/branding';
+import { getMotionTitle } from '../../../../../rankingengine/packs';
+import { planMotionTitle, splitHeading } from '@/components/motion/plan';
 
 // Exact video durations on Display (in ms) so phone does not reveal stelling until video completes
 const ZITTEN_DURATIONS: Record<string, number> = {
@@ -37,54 +39,83 @@ const ZITTEN_STELLINGEN: Record<string, string> = {
   '07/15': 'Teveel /n Ik drink nooit',
 };
 
-const PlayerView: React.FC<FaseCommonProps> = ({ faseKey, sessionId, playerInfo, heading }) => {
+const PlayerView: React.FC<FaseCommonProps> = ({ faseKey, sessionId, playerInfo, heading, showId }) => {
   const [choice, setChoice] = useState<'red' | 'blue' | null>(null);
+  const [voteStatus, setVoteStatus] = useState<'idle' | 'sending' | 'saved' | 'failed'>('idle');
+  const [voteError, setVoteError] = useState<string | null>(null);
   const [isReady, setIsReady] = useState(false);
   const prevFaseRef = useRef(faseKey);
 
   const handleVote = async (selected: 'red' | 'blue') => {
+    if (!sessionId || !faseKey || voteStatus === 'sending') return;
     setChoice(selected);
-    if (!sessionId || !faseKey) return;
+    setVoteError(null);
+    setVoteStatus('sending');
+
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 8000);
     try {
-      const pid = playerInfo?.playerId || (typeof window !== 'undefined' ? localStorage.getItem('rankingPlayerData_slot1') || 'anon' : 'anon');
-      await fetch('/api/zitten-vote', {
+      const pid =
+        playerInfo?.playerId ||
+        (typeof window !== 'undefined' ? localStorage.getItem('rankingPlayerData_slot1') || 'anon' : 'anon');
+      const idempotencyKey = `${sessionId}::${faseKey}::${pid}`;
+      const res = await fetch('/api/zitten-vote', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
+        signal: controller.signal,
         body: JSON.stringify({
           sessionId,
           fase: faseKey,
-          playerId: playerInfo?.playerId || pid,
+          playerId: pid,
           playerName: playerInfo?.playerName || 'Speler',
           teamNumber: playerInfo?.teamNumber || 0,
           choice: selected,
+          idempotencyKey,
         }),
       });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || data?.success !== true) {
+        setVoteStatus('failed');
+        setVoteError(data?.error || 'Stem kon niet worden opgeslagen.');
+        return;
+      }
+      setVoteStatus('saved');
     } catch (e) {
       console.warn('[Zitten PlayerView] Vote failed:', e);
+      setVoteStatus('failed');
+      setVoteError('Geen verbinding met de server.');
+    } finally {
+      clearTimeout(timer);
     }
   };
 
   // Determine two-line stelling text
-  const rawText = (faseKey && ZITTEN_STELLINGEN[faseKey]) || heading || 'Zitten en Staan';
+  const rawText = heading || (faseKey && ZITTEN_STELLINGEN[faseKey]) || 'Zitten en Staan';
   const lines = rawText.split(/\/[nN]/);
+  const motion = getMotionTitle(showId, faseKey);
+  const revealDelay = motion
+    ? Math.ceil(planMotionTitle(splitHeading(rawText).title, motion.look).duration * 1000)
+    : (faseKey && ZITTEN_DURATIONS[faseKey]) || 15500;
 
-  // Reset choice + wait until the display video finishes before revealing stelling and buttons
+  // Use the same animation duration as the presenter/display, with legacy video fallback.
   useEffect(() => {
     if (faseKey !== prevFaseRef.current) {
       setChoice(null);
+      setVoteStatus('idle');
+      setVoteError(null);
       setIsReady(false);
       prevFaseRef.current = faseKey;
     }
 
-    const duration = (faseKey && ZITTEN_DURATIONS[faseKey]) || 15500;
+    setIsReady(false);
     const timer = setTimeout(() => {
       setIsReady(true);
-    }, duration);
+    }, revealDelay);
 
     return () => {
       clearTimeout(timer);
     };
-  }, [faseKey]);
+  }, [faseKey, sessionId, showId, revealDelay]);
 
   // Inject keyframe animations once
   useEffect(() => {
@@ -116,8 +147,8 @@ const PlayerView: React.FC<FaseCommonProps> = ({ faseKey, sessionId, playerInfo,
     return <TrailerTitleCard title="Zitten & Staan" fase="07/01" />;
   }
 
-  // ── Full-screen colour after pressing ──
-  if (choice) {
+  // ── Full-screen colour after pressing (truthful sending / saved / failed states) ──
+  if (choice && voteStatus !== 'idle') {
     const bg = choice === 'red'
       ? 'linear-gradient(135deg, #e53e3e 0%, #c53030 50%, #9b2c2c 100%)'
       : 'linear-gradient(135deg, #3182ce 0%, #2b6cb0 50%, #2c5282 100%)';
@@ -127,14 +158,55 @@ const PlayerView: React.FC<FaseCommonProps> = ({ faseKey, sessionId, playerInfo,
         className="fixed inset-0 z-[9999] flex flex-col items-center justify-center p-6"
         style={{ background: bg, fontFamily: 'Barlow Semi Condensed, sans-serif' }}
       >
-        <div className="text-center flex flex-col items-center" style={{ animation: 'zsPopIn 0.4s cubic-bezier(0.34,1.56,0.64,1)' }}>
-          <div className="text-white text-6xl font-bold mb-2" style={{ textShadow: '0 4px 20px rgba(0,0,0,0.3)' }}>
-            {choice === 'red' ? '🔴' : '🔵'}
-          </div>
-          <div className="text-white text-2xl font-bold uppercase tracking-wider mb-1">
-            {choice === 'red' ? 'Je bent Oneens' : 'Je bent Eens'}
-          </div>
-          <div className="text-white/80 text-sm">Stem geregistreerd!</div>
+        <div className="text-center flex flex-col items-center max-w-xs w-full" style={{ animation: 'zsPopIn 0.4s cubic-bezier(0.34,1.56,0.64,1)' }}>
+          {voteStatus === 'sending' ? (
+            <>
+              <div className="w-16 h-16 rounded-full border-4 border-white/30 border-t-white animate-spin mb-4" />
+              <div className="text-white text-2xl font-bold uppercase tracking-wider mb-1">
+                {choice === 'red' ? 'Oneens versturen…' : 'Eens versturen…'}
+              </div>
+              <div className="text-white/80 text-sm">Even geduld…</div>
+            </>
+          ) : voteStatus === 'failed' ? (
+            <>
+              <div className="text-white text-5xl font-bold mb-2">⚠️</div>
+              <div className="text-white text-2xl font-bold uppercase tracking-wider mb-1">
+                Nog niet opgeslagen
+              </div>
+              <div className="text-white/90 text-sm mb-4">
+                {voteError || 'Verbinding mislukt.'} Jouw keuze: <strong>{choice === 'red' ? 'Oneens' : 'Eens'}</strong>
+              </div>
+              <button
+                type="button"
+                data-jef-action="vote-retry"
+                onClick={() => void handleVote(choice)}
+                className="w-full py-3.5 px-5 rounded-2xl bg-white text-gray-900 font-extrabold text-lg uppercase tracking-wide shadow-xl active:scale-95 transition-all"
+              >
+                ↻ Opnieuw versturen
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setVoteStatus('idle');
+                  setVoteError(null);
+                  setChoice(null);
+                }}
+                className="mt-3 text-white/85 underline text-sm"
+              >
+                Andere keuze maken
+              </button>
+            </>
+          ) : (
+            <>
+              <div className="text-white text-6xl font-bold mb-2" style={{ textShadow: '0 4px 20px rgba(0,0,0,0.3)' }}>
+                {choice === 'red' ? '🔴' : '🔵'}
+              </div>
+              <div className="text-white text-2xl font-bold uppercase tracking-wider mb-1">
+                {choice === 'red' ? 'Je bent Oneens' : 'Je bent Eens'}
+              </div>
+              <div className="text-white/80 text-sm">Stem geregistreerd!</div>
+            </>
+          )}
         </div>
       </div>
     );
@@ -187,6 +259,7 @@ const PlayerView: React.FC<FaseCommonProps> = ({ faseKey, sessionId, playerInfo,
               <div className="flex-1 flex flex-col items-center gap-3">
                 <button
                   onClick={() => handleVote('red')}
+                  data-jef-vote="red"
                   className="w-full aspect-square rounded-3xl flex items-center justify-center shadow-2xl active:scale-95 transition-transform"
                   style={{
                     background: 'linear-gradient(145deg, #e53e3e, #c53030)',
@@ -208,6 +281,7 @@ const PlayerView: React.FC<FaseCommonProps> = ({ faseKey, sessionId, playerInfo,
               <div className="flex-1 flex flex-col items-center gap-3">
                 <button
                   onClick={() => handleVote('blue')}
+                  data-jef-vote="blue"
                   className="w-full aspect-square rounded-3xl flex items-center justify-center shadow-2xl active:scale-95 transition-transform"
                   style={{
                     background: 'linear-gradient(145deg, #3182ce, #2b6cb0)',

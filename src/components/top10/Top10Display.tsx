@@ -500,11 +500,6 @@ export default function Top10Display({ state, heading, mediaUrl, faseKey, sessio
         <div
             className="min-h-screen flex flex-col relative overflow-hidden bg-black"
         >
-            {/* Google Fonts Preload */}
-            <style jsx global>{`
-                @import url('https://fonts.googleapis.com/css2?family=Nunito:wght@400;700;900&family=Barlow+Semi+Condensed:wght@300;400;700;900&display=swap');
-            `}</style>
-
             {/* Background Media */}
             {mediaUrl && (
                 <div className="absolute inset-0 z-0 h-full w-full">

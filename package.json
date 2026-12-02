@@ -1,14 +1,17 @@
 {
   "name": "temp-ranking",
-  "version": "9.4.51",
+  "version": "9.4.53",
   "private": true,
   "scripts": {
     "dev": "next dev --turbopack",
     "build": "next build",
     "start": "next start",
-    "deploy": "rsync -avz --exclude 'node_modules' --exclude '.next' --exclude '.git' --exclude '_archive' ./ root@45.148.62.92:/opt/ranking/ && ssh root@45.148.62.92 'cd /opt/ranking && docker compose up -d --build'",
+    "typecheck": "rm -rf .next/dev/types && next typegen && tsc --noEmit --incremental false",
+    "deploy": "rsync -avz --exclude 'node_modules' --exclude '.next' --exclude '.git' --exclude '_archive' --exclude 'docs' --exclude 'output' --exclude 'tests' --exclude '*.mp4' --exclude '*.m4v' --exclude '*.mov' --exclude '*.webm' --exclude '*.avi' --exclude '*.m4a' --exclude '*.mp3' --exclude '*.wav' --exclude '*.ogg' --exclude 'public/Halloween' --exclude 'public/pics' --exclude 'public/trailers' --exclude 'public/votes' --exclude 'public/sfx' --exclude 'public/endgame/sfx' --exclude '*_original_backup' --exclude '*-headroom.png' --exclude '*.afdesign' --exclude '*.afpub' --exclude '*.key' ./ root@82.192.67.191:/opt/ranking/ && ssh root@82.192.67.191 'cd /opt/ranking && docker compose up -d --build'",
     "lint": "next lint",
     "test": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test tests/*.test.mjs",
+    "rehearse": "node scripts/run-rehearsal-suite.mjs",
+    "media-helper": "node scripts/local-media-server.mjs",
     "flic": "node scripts/keynote-bridge.js",
     "keynote-bridge": "node scripts/keynote-bridge.js"
   },
@@ -17,7 +20,6 @@
     "@dnd-kit/sortable": "^10.0.0",
     "@types/uuid": "^10.0.0",
     "@types/xlsx": "^0.0.35",
-    "basic-ftp": "^5.1.0",
     "clsx": "^2.1.1",
     "framer-motion": "^12.23.9",
     "highcharts": "^12.3.0",

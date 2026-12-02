@@ -7,17 +7,31 @@ interface DisplayVideoProps {
   className?: string;
   freezeBeforeEnd?: number;
   onFrozen?: () => void;
-  onError?: () => void;
+  onError?: (detail?: string) => void;
+  onPlaybackBlocked?: (detail?: string) => void;
+  onPlaying?: () => void;
 }
 
 /** Silent audience video. Hold the decoded frame on canvas before pausing. */
-export default function DisplayVideo({ src, className, freezeBeforeEnd = 0.2, onFrozen, onError }: DisplayVideoProps) {
+export default function DisplayVideo({
+  src,
+  className,
+  freezeBeforeEnd = 0.2,
+  onFrozen,
+  onError,
+  onPlaybackBlocked,
+  onPlaying,
+}: DisplayVideoProps) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const onFrozenRef = useRef(onFrozen);
   const onErrorRef = useRef(onError);
+  const onBlockedRef = useRef(onPlaybackBlocked);
+  const onPlayingRef = useRef(onPlaying);
   onFrozenRef.current = onFrozen;
   onErrorRef.current = onError;
+  onBlockedRef.current = onPlaybackBlocked;
+  onPlayingRef.current = onPlaying;
 
   useEffect(() => {
     const video = videoRef.current;
@@ -35,9 +49,20 @@ export default function DisplayVideo({ src, className, freezeBeforeEnd = 0.2, on
     const play = () => {
       if (disposed || finished || pending || !video.paused || document.hidden) return;
       pending = true;
-      video.play().catch((error: unknown) => {
-        if (!disposed) console.warn('[DisplayVideo] Playback failed:', src, error);
-      }).finally(() => { pending = false; });
+      video
+        .play()
+        .then(() => {
+          if (!disposed) onPlayingRef.current?.();
+        })
+        .catch((error: unknown) => {
+          if (!disposed) {
+            console.warn('[DisplayVideo] Playback failed:', src, error);
+            onBlockedRef.current?.(error instanceof Error ? error.message : String(error));
+          }
+        })
+        .finally(() => {
+          pending = false;
+        });
     };
     const freeze = () => {
       if (finished || !video.videoWidth || !video.videoHeight) return;
@@ -58,12 +83,18 @@ export default function DisplayVideo({ src, className, freezeBeforeEnd = 0.2, on
       onFrozenRef.current?.();
     };
     const timeUpdate = () => {
-      if (Number.isFinite(video.duration) && video.duration > freezeBeforeEnd &&
-          video.currentTime >= video.duration - freezeBeforeEnd) freeze();
+      if (
+        Number.isFinite(video.duration) &&
+        video.duration > freezeBeforeEnd &&
+        video.currentTime >= video.duration - freezeBeforeEnd
+      ) {
+        freeze();
+      }
     };
     const error = () => {
+      const code = video.error?.code ? ` MediaError(${video.error.code})` : '';
       console.warn('[DisplayVideo] Media error:', src, video.error);
-      onErrorRef.current?.();
+      onErrorRef.current?.(`Kon video niet laden: ${src}${code}`);
     };
     video.addEventListener('canplay', play);
     video.addEventListener('timeupdate', timeUpdate);

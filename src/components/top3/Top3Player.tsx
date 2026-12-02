@@ -15,7 +15,10 @@ interface Top3PlayerProps {
   mediaUrl?: string;
   allPlayerNames?: string[];
   faseKey?: string;
-  onVote: (chosenPlayerId: string, chosenPlayerName: string) => void;
+  onVote: (
+    chosenPlayerId: string,
+    chosenPlayerName: string
+  ) => Promise<{ ok: boolean; closed?: boolean; error?: string }> | void;
 }
 
 export default function Top3Player({
@@ -30,23 +33,31 @@ export default function Top3Player({
   onVote,
 }: Top3PlayerProps) {
   const [selected, setSelected] = useState<string | null>(null);
-  const [submitted, setSubmitted] = useState(false);
+  const [voteStatus, setVoteStatus] = useState<'idle' | 'sending' | 'saved' | 'failed'>('idle');
+  const [voteError, setVoteError] = useState<string | null>(null);
 
-  // Reset local submitted state if questionIndex or faseKey changes (prevents "Je hebt gestemd" lingering on next slide)
+  // Reset local vote state if questionIndex or faseKey changes
   useEffect(() => {
-    setSubmitted(false);
+    setVoteStatus('idle');
+    setVoteError(null);
     setSelected(null);
   }, [state?.currentQuestion?.questionIndex, faseKey]);
 
-  // Also reset if the server state clears the votes (e.g. game reset / presenter starts vote phase again)
+  // Also reset if the server state clears all votes (e.g. game reset / presenter starts vote phase again)
+  const serverVoteCount =
+    (state?.currentQuestion as { voteCount?: number } | undefined)?.voteCount ??
+    state?.currentQuestion?.votes?.length ??
+    0;
   useEffect(() => {
-    if (state?.currentQuestion?.votes?.length === 0) {
-      setSubmitted(false);
+    if (serverVoteCount === 0 && voteStatus === 'saved') {
+      setVoteStatus('idle');
+      setVoteError(null);
       setSelected(null);
     }
-  }, [state?.currentQuestion?.votes?.length]);
+  }, [serverVoteCount, voteStatus]);
 
   const alreadyVoted = hasPlayerVoted(state, playerId, playerName);
+  const submitted = voteStatus === 'saved';
 
   // Inject keyframes once
   useEffect(() => {
@@ -94,11 +105,27 @@ export default function Top3Player({
       return formatName(name).toLowerCase().trim() !== cleanPlayerName;
     });
 
-  const handleSelect = (name: string) => {
-    if (submitted || alreadyVoted) return;
+  const sendVote = async (name: string) => {
+    if (voteStatus === 'sending' || voteStatus === 'saved' || alreadyVoted) return;
     setSelected(name);
-    onVote(name, formatName(name));
-    setSubmitted(true);
+    setVoteError(null);
+    setVoteStatus('sending');
+    try {
+      const result = await onVote(name, formatName(name));
+      if (!result || result.ok) {
+        setVoteStatus('saved');
+      } else {
+        setVoteStatus('failed');
+        setVoteError(result.error || 'Stem niet opgeslagen. Probeer opnieuw.');
+      }
+    } catch {
+      setVoteStatus('failed');
+      setVoteError('Verbinding mislukt. Tik op Opnieuw versturen.');
+    }
+  };
+
+  const handleSelect = (name: string) => {
+    void sendVote(name);
   };
 
   const isVideoMedia = !!mediaUrl && /\.(mp4|mov|avi|m4v|webm)$/i.test(mediaUrl);
@@ -108,7 +135,65 @@ export default function Top3Player({
     return <TrailerTitleCard title="Top 3" fase="10/01" />;
   }
 
-  // Already voted or just submitted (Show popup)
+  // Sending or failed modal overlay (never claim success before server acknowledgement!)
+  if (!alreadyVoted && (voteStatus === 'sending' || voteStatus === 'failed')) {
+    return (
+      <div
+        className="min-h-screen flex flex-col p-4"
+        style={{
+          fontFamily: '"Barlow Semi Condensed", "Barlow", sans-serif',
+          background: 'linear-gradient(135deg, #0A1752 0%, #1a2a6c 50%, #2d3a8c 100%)',
+        }}
+      >
+        <div className="fixed inset-0 bg-black/70 backdrop-blur-sm z-50 flex items-center justify-center p-6">
+          <div className="bg-[#0A1752]/95 border-2 border-white/30 rounded-2xl p-7 text-center max-w-sm w-full shadow-2xl flex flex-col items-center gap-3">
+            {voteStatus === 'sending' ? (
+              <>
+                <div className="w-14 h-14 rounded-full border-4 border-white/30 border-t-white animate-spin mb-1" />
+                <p className="text-white text-2xl uppercase tracking-wide">Stem versturen…</p>
+                <p className="text-yellow-300 text-xl font-bold">{formatName(selected)}</p>
+              </>
+            ) : (
+              <>
+                <div className="w-14 h-14 rounded-2xl bg-red-600 flex items-center justify-center border border-white/40 text-white text-3xl font-bold">
+                  !
+                </div>
+                <p className="text-white text-2xl font-bold uppercase tracking-wide">
+                  Nog niet opgeslagen
+                </p>
+                <p className="text-yellow-300 text-lg font-semibold">
+                  Jouw keuze: {formatName(selected)}
+                </p>
+                <p className="text-red-200 text-sm">{voteError}</p>
+                {selected && (
+                  <button
+                    type="button"
+                    data-jef-action="vote-retry"
+                    onClick={() => void sendVote(selected)}
+                    className="w-full py-3.5 px-5 rounded-xl bg-amber-400 hover:bg-amber-300 text-gray-950 font-extrabold text-lg uppercase tracking-wide shadow-lg active:scale-95 transition-all mt-1"
+                  >
+                    ↻ Opnieuw versturen
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setVoteStatus('idle');
+                    setVoteError(null);
+                  }}
+                  className="text-white/75 hover:text-white underline text-sm mt-1"
+                >
+                  Andere persoon kiezen
+                </button>
+              </>
+            )}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // Already voted or server-acknowledged saved vote (Show popup)
   if (alreadyVoted || submitted) {
     return (
       <div

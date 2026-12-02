@@ -1,0 +1,22 @@
+/* Druk (Commercial Type, licensed). Uses an installed copy, else files in /public/fonts/druk. */
+@font-face {
+  font-family: 'Druk';
+  src: local('Druk Bold'), local('Druk-Bold'), local('Druk'),
+       url('/fonts/druk/Druk-Bold.woff2') format('woff2'),
+       url('/fonts/druk/Druk-Bold.otf') format('opentype');
+  font-display: block;
+}
+@font-face {
+  font-family: 'Druk Condensed';
+  src: local('Druk Condensed Super'), local('DrukCond-Super'), local('Druk Condensed'),
+       url('/fonts/druk/DrukCond-Super.woff2') format('woff2'),
+       url('/fonts/druk/DrukCond-Super.otf') format('opentype');
+  font-display: block;
+}
+@font-face {
+  font-family: 'Druk Wide';
+  src: local('Druk Wide Bold'), local('DrukWide-Bold'), local('Druk Wide'),
+       url('/fonts/druk/DrukWide-Bold.woff2') format('woff2'),
+       url('/fonts/druk/DrukWide-Bold.otf') format('opentype');
+  font-display: block;
+}

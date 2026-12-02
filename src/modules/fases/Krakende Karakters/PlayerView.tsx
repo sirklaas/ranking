@@ -25,9 +25,8 @@ const PlayerView: React.FC<FaseCommonProps> = ({ faseKey, sessionId, moduleState
       playerName={playerInfo.playerName}
       teamNumber={playerInfo.teamNumber}
       onSubmitChoice={async (traitId) => {
-        // Simple INSERT into krakende_votes — no read-modify-write, no conflicts
         const isPositive = state.phase.includes('positive');
-        await krakendeVoteService.submitVote({
+        const ok = await krakendeVoteService.submitVote({
           session_id: sessionId,
           player_id: playerInfo.playerId,
           player_name: playerInfo.playerName,
@@ -35,6 +34,10 @@ const PlayerView: React.FC<FaseCommonProps> = ({ faseKey, sessionId, moduleState
           trait_id: traitId,
           fase: isPositive ? 'positive' : 'negative',
         });
+        return {
+          ok,
+          error: ok ? undefined : 'Keuze nog niet opgeslagen op de server. Tik op Opnieuw versturen.',
+        };
       }}
     />
   );

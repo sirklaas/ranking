@@ -16,6 +16,10 @@ import christmas from '../public/shows/christmas/show.json' with { type: 'json' 
 export interface ShowHeading {
   heading: string;
   image: string;
+  /** Themed particles (emoji) for motion-graphic titles, e.g. ["🍺","🥂"]. */
+  particles?: string[];
+  /** Render this fase as a coded motion-graphic title ("B" Gameshow / "C" Night) instead of its video. */
+  motion?: 'B' | 'C';
 }
 
 export interface ShowFinaleCard {
@@ -31,9 +35,15 @@ export interface ShowPack {
   id: string;
   name: string;
   emoji: string;
+  /** Which look the engine uses: "creepy" (Halloween) or "classic" (original Ranking). */
+  branding: 'creepy' | 'classic';
   colors: { theme: string; accent: string; glow: string; background: string };
   logo: string;
   trailer: string;
+  /** Classic look: the video shown on the final end card. */
+  endCard?: string;
+  /** Coded motion-graphic titles: font and soundtrack (file in media/). */
+  motionTitles?: { font: string; soundtrack: string };
   headings: Record<string, ShowHeading>;
   finaleCards: ShowFinaleCard[];
   /** Old media names that sessions may still have saved, mapped to files in this pack. */
@@ -50,7 +60,7 @@ export interface ShowTrait {
   line2?: string;
 }
 
-const PACK_LIST: ShowPack[] = [halloween, standard, christmas];
+const PACK_LIST = [halloween, standard, christmas] as ShowPack[];
 
 export const SHOW_PACKS: Record<string, ShowPack> = Object.fromEntries(PACK_LIST.map((p) => [p.id, p]));
 
@@ -130,7 +140,7 @@ export function getFinaleCards(showId?: string | null): ShowFinaleCard[] {
 /** Every media URL a show uses — for preloading before the show. */
 export function listShowMedia(showId?: string | null): string[] {
   const pack = getShowPack(showId);
-  const names = new Set<string>([pack.logo, pack.trailer]);
+  const names = new Set<string>([pack.logo, pack.trailer, pack.endCard ?? '', pack.motionTitles?.soundtrack ?? '']);
   for (const h of Object.values(pack.headings)) if (h.image) names.add(h.image);
   for (const c of pack.finaleCards) names.add(c.image);
   return [...names].filter(Boolean).map((n) => showMediaUrl(n, pack.id));
@@ -150,4 +160,18 @@ export function headingsForShow(headings: Record<string, unknown> | null | undef
   }
   next._variant = showId;
   return next;
+}
+
+/** Motion-graphic title settings for a fase, or null when the fase plays its video. */
+export function getMotionTitle(showId: string | null | undefined, faseKey: string | null | undefined) {
+  if (!faseKey) return null;
+  const pack = getShowPack(showId);
+  const h = pack.headings[faseKey];
+  if (!h?.motion || !pack.motionTitles) return null;
+  return {
+    look: h.motion,
+    particles: h.particles ?? [],
+    font: pack.motionTitles.font,
+    soundtrackUrl: showMediaUrl(pack.motionTitles.soundtrack, pack.id),
+  };
 }

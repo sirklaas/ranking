@@ -1,5 +1,7 @@
 'use client';
-import { showIdFromHeadings, headingsForShow } from '../../../rankingengine/packs.ts';
+import { showIdFromHeadings, headingsForShow, getMotionTitle, listShowPacks } from '../../../rankingengine/packs.ts';
+import MotionTitlePlayer from '@/components/motion/MotionTitlePlayer';
+import { useSyncActiveShow } from '../../../rankingengine/activeShow.ts';
 import React, { useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import Image from 'next/image';
 import RankingSessionForm from '@/components/game/RankingSessionForm';
@@ -13,14 +15,26 @@ import * as top3Logic from '@/modules/top3/logic';
 import { Top3State } from '@/modules/top3/types';
 import * as top10Logic from '@/modules/top10/logic';
 import { Top10State } from '@/modules/top10/types';
-import { broadcastSessionPatch } from '@/lib/localDisplaySync';
+import { broadcastSessionPatch, subscribeToMediaAlerts } from '@/lib/localDisplaySync';
+import {
+  DurableCueQueue,
+  nextSessionCueVersion,
+  extractCueVersion,
+  syncStoredCueVersion,
+} from '@/lib/cueSync.mjs';
+import { resolveDisplayMedia, useDisplayMediaOrigin } from '@/lib/displayMedia';
+import { isJefRehearsal } from '@/show/rehearsal.mjs';
 import { getShowVariant, SHOW_VARIANTS, type ShowVariantId } from '@/show/variants';
+import { useHealth } from '@/components/presenter/useHealth';
+import HealthChip from '@/components/presenter/HealthChip';
+import DashboardOverlay from '@/components/presenter/DashboardOverlay';
 
-const APP_VERSION = "v9.4.51";
+const APP_VERSION = "v9.4.53";
 
 export default function PresenterPage() {
   const [currentView, setCurrentView] = useState<'list' | 'create' | 'manage' | 'game'>('list');
   const [selectedSession, setSelectedSession] = useState<RankingSession | null>(null);
+  useSyncActiveShow(selectedSession?.headings);
   const [refreshTrigger, setRefreshTrigger] = useState(0);
   const [editingHeadings, setEditingHeadings] = useState<Record<string, { heading: string; image?: string }>>({});
   const [currentFase, setCurrentFase] = useState('01/01');
@@ -35,7 +49,70 @@ export default function PresenterPage() {
   const [isResetting, setIsResetting] = useState(false);
   const [resetStatus, setResetStatus] = useState<string | null>(null);
   const localWriteTs = useRef<number>(0); // timestamp of last local module state write
+  const cueQueueRef = useRef<DurableCueQueue | null>(null);
+  const [cueSyncState, setCueSyncState] = useState<{
+    pendingCount: number;
+    syncing: boolean;
+    lastError: string | null;
+    lastAckedVersion: number;
+    staleServer: boolean;
+  }>({ pendingCount: 0, syncing: false, lastError: null, lastAckedVersion: 0, staleServer: false });
+  const mediaOrigin = useDisplayMediaOrigin();
   const [windowFocused, setWindowFocused] = useState(true);
+  const [mediaErrorWarning, setMediaErrorWarning] = useState<string | null>(null);
+  const [showDashboard, setShowDashboard] = useState(false);
+  const health = useHealth(selectedSession?.id, currentView === 'game');
+  const [liveZittenTally, setLiveZittenTally] = useState<{ red: number; blue: number; total: number }>({ red: 0, blue: 0, total: 0 });
+  const [liveKrakendeCount, setLiveKrakendeCount] = useState<number>(0);
+
+  // Keyboard shortcut 'D' toggles the Presenter Dashboard Overlay (matching /pub)
+  useEffect(() => {
+    if (currentView !== 'game') return;
+    const onKey = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      const tag = (target?.tagName || '').toLowerCase();
+      if (target && (target.isContentEditable || tag === 'input' || tag === 'textarea' || tag === 'select')) return;
+      if (e.key === 'd' || e.key === 'D') {
+        e.preventDefault();
+        setShowDashboard((v) => !v);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [currentView]);
+
+  const photoAppDisabled = useMemo(() => {
+    const h = safeJsonParse<Record<string, unknown>>(selectedSession?.headings);
+    return Boolean(h?._disablePhotoApp);
+  }, [selectedSession?.headings]);
+
+  const handleTogglePhotoApp = async () => {
+    if (!selectedSession?.id) return;
+    const h = safeJsonParse<Record<string, unknown>>(selectedSession.headings) || {};
+    const nextDisabled = !h._disablePhotoApp;
+    const nextHeadings = JSON.stringify({ ...h, _disablePhotoApp: nextDisabled });
+    const cueVersion = nextSessionCueVersion(selectedSession.id, extractCueVersion(selectedSession));
+    setSelectedSession((prev) => (prev ? { ...prev, headings: nextHeadings } : prev));
+    broadcastSessionPatch(selectedSession.id, { headings: nextHeadings }, cueVersion);
+    cueQueueRef.current?.enqueue({ cueVersion, data: { headings: nextHeadings } });
+  };
+
+  // Listen for Display playback / media load alerts on the same MacBook
+  useEffect(() => {
+    return subscribeToMediaAlerts((alert) => {
+      if (selectedSession?.id && alert.sessionId && alert.sessionId !== selectedSession.id) return;
+      if (alert.kind === 'recovered') {
+        setMediaErrorWarning(null);
+      } else {
+        setMediaErrorWarning(alert.message);
+      }
+    });
+  }, [selectedSession?.id]);
+
+  // Clear local media warning when switching fases
+  useEffect(() => {
+    setMediaErrorWarning(null);
+  }, [currentFase]);
 
   // Monitor window focus so presenter sees immediately if clicker input is lost
   useEffect(() => {
@@ -73,7 +150,8 @@ export default function PresenterPage() {
     if (autoGame && currentView === 'list') {
       (async () => {
         try {
-          const res = await fetch('/api/session-state?id=latest');
+          const targetSession = params.get('session') || 'latest';
+          const res = await fetch(`/api/session-state?id=${encodeURIComponent(targetSession)}`);
           if (res.ok) {
             const data = await res.json();
             if (data?.session) {
@@ -107,10 +185,12 @@ export default function PresenterPage() {
       // 2. Clear zitten_votes specifically
       fetch(`/api/zitten-vote?sessionId=${selectedSession.id}`, { method: 'DELETE' }).catch(() => {});
 
-      // 3. Clear endgame local storage
-      try {
-        localStorage.removeItem('ranking_endgame_state');
-      } catch {}
+      // 3. Clear session-scoped endgame state
+      fetch('/api/endgame', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'reset', sessionId: selectedSession.id }),
+      }).catch(() => {});
 
       if (res.ok) {
         setSelectedSession((prev) => prev ? {
@@ -135,80 +215,149 @@ export default function PresenterPage() {
     }
   };
 
-  // Reliable PB write with logging + retry
-  const writeFaseToPB = useCallback(async (sessionId: string, fase: string) => {
-    for (let attempt = 1; attempt <= 3; attempt++) {
-      try {
-        const updateData: Record<string, unknown> = { current_fase: fase };
-        if (fase === '01/01') {
-          updateData.joined_players = [];
-          updateData.teamleaders = {};
-        }
-        if (fase.startsWith('17/')) {
-          const qIdx = parseInt(fase.split('/')[1] || '0', 10);
-          updateData.top10_state = JSON.stringify({
-            currentFase: fase,
-            currentQuestion: {
-              questionIndex: qIdx,
-              phase: 'voting',
-              votes: [],
-              results: []
-            }
-          });
-        }
-        if (fase.startsWith('10/')) {
-          const qIdx = parseInt(fase.split('/')[1] || '0', 10);
-          updateData.top3_state = JSON.stringify({
-            currentFase: fase,
-            currentQuestion: {
-              questionIndex: qIdx,
-              phase: 'voting',
-              votes: [],
-              results: []
-            }
-          });
-        }
-        if (fase === '20/01') {
-          const cur = (selectedSession as Record<string, unknown> | null)?.endgame_state as { usedCards?: string[] } | undefined;
-          if (!cur?.usedCards?.length) {
-            updateData.endgame_state = { selectedCard: null, playbackState: 'trailer', usedCards: [], teamSelections: {} };
-          }
-        }
-        if (fase.startsWith('07/')) {
-          // Immediately wipe any old counter data for this slide so new slide -> counters to zero
-          fetch(`/api/zitten-vote?sessionId=${encodeURIComponent(sessionId)}&fase=${encodeURIComponent(fase)}`, {
-            method: 'DELETE',
-          }).catch(() => {});
-        }
-        // Broadcast immediately to Display in 0 ms over local channel (MacBook is the boss)
-        broadcastSessionPatch(sessionId, updateData);
+  // Durable per-session cue queue: survives reload, flushes strictly in order, and coalesces intermediate transitions during outages
+  useEffect(() => {
+    if (!selectedSession?.id) {
+      cueQueueRef.current?.dispose();
+      cueQueueRef.current = null;
+      return;
+    }
 
-        await rankingService.updateSession(sessionId, updateData);
-        // Also update via server-side /api/session-state to immediately bust cache for Display
+    const sessionId = selectedSession.id;
+    syncStoredCueVersion(sessionId, extractCueVersion(selectedSession));
+
+    const queue = new DurableCueQueue({
+      sessionId,
+      send: async (cue: { cueVersion?: number; cueTs?: number; data?: Record<string, unknown> }) => {
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 7000);
         try {
-          await fetch('/api/session-state', {
+          const res = await fetch('/api/session-state', {
             method: 'PATCH',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ id: sessionId, data: updateData })
+            signal: controller.signal,
+            body: JSON.stringify({
+              id: sessionId,
+              cueVersion: cue.cueVersion,
+              cueTs: cue.cueTs,
+              data: cue.data,
+            }),
           });
-        } catch {
-          // ignore API error
+          if (!res.ok) {
+            throw new Error(`HTTP ${res.status}`);
+          }
+          const json = await res.json().catch(() => ({}));
+          if (typeof json?.cueVersion === 'number') {
+            syncStoredCueVersion(sessionId, json.cueVersion);
+          }
+          setPbStatus(`✓ ${cue.data?.current_fase || 'sync'} (v${cue.cueVersion || '?'})`);
+        } finally {
+          clearTimeout(timer);
         }
-        setPbStatus(`✓ ${fase}`);
-        console.log(`[Presenter] PB write OK: ${fase} (attempt ${attempt})`);
-        return;
-      } catch (e) {
-        console.error(`[Presenter] PB write FAILED attempt ${attempt}:`, e);
-        setPbStatus(`✗ ${fase} #${attempt}`);
-        if (attempt < 3) await new Promise(r => setTimeout(r, attempt * 1000));
+      },
+      onStatusChange: (st: {
+        pendingCount: number;
+        syncing: boolean;
+        lastError: string | null;
+        lastAckedVersion: number;
+      }) => {
+        setCueSyncState((prev) => ({
+          ...prev,
+          pendingCount: st.pendingCount,
+          syncing: st.syncing,
+          lastError: st.lastError,
+          lastAckedVersion: st.lastAckedVersion,
+        }));
+        if (st.lastError) {
+          setPbStatus(`⏳ Wachtrij (${st.pendingCount}) · ${st.lastError}`);
+        }
+      },
+    });
+
+    cueQueueRef.current = queue;
+    // Flush any unsent cues hydrated from localStorage after reload or reconnect
+    void queue.flush();
+
+    const onOnline = () => void queue.flush();
+    window.addEventListener('online', onOnline);
+    return () => {
+      window.removeEventListener('online', onOnline);
+      queue.dispose();
+      if (cueQueueRef.current === queue) cueQueueRef.current = null;
+    };
+  }, [selectedSession?.id]);
+
+  // Reliable local-first + durable-queued phase transition
+  const writeFaseToPB = useCallback(
+    async (sessionId: string, fase: string) => {
+      const updateData: Record<string, unknown> = { current_fase: fase };
+      if (fase === '01/01') {
+        updateData.joined_players = [];
+        updateData.teamleaders = {};
       }
-    }
-    setPbStatus(`FAIL ${fase}`);
-  }, []);
+      if (fase.startsWith('17/')) {
+        const qIdx = parseInt(fase.split('/')[1] || '0', 10);
+        updateData.top10_state = JSON.stringify({
+          currentFase: fase,
+          currentQuestion: {
+            questionIndex: qIdx,
+            phase: 'voting',
+            votes: [],
+            results: [],
+          },
+        });
+      }
+      if (fase.startsWith('10/')) {
+        const qIdx = parseInt(fase.split('/')[1] || '0', 10);
+        updateData.top3_state = JSON.stringify({
+          currentFase: fase,
+          currentQuestion: {
+            questionIndex: qIdx,
+            phase: 'voting',
+            votes: [],
+            results: [],
+          },
+        });
+      }
+      if (fase === '20/01') {
+        const cur = (selectedSession as Record<string, unknown> | null)?.endgame_state as
+          | { usedCards?: string[] }
+          | undefined;
+        if (!cur?.usedCards?.length) {
+          updateData.endgame_state = {
+            selectedCard: null,
+            playbackState: 'trailer',
+            usedCards: [],
+            teamSelections: {},
+          };
+        }
+      }
+
+      const knownServerVer = extractCueVersion(selectedSession);
+      const cueVersion = nextSessionCueVersion(sessionId, knownServerVer);
+      localWriteTs.current = Date.now();
+
+      // 1. Broadcast immediately to Display in 0 ms over local channel with monotonic cueVersion
+      broadcastSessionPatch(sessionId, updateData, cueVersion);
+
+      // 2. Enqueue durably in localStorage-backed queue for ordered server delivery
+      if (cueQueueRef.current && cueQueueRef.current.sessionId === sessionId) {
+        cueQueueRef.current.enqueue({ cueVersion, data: updateData });
+      } else {
+        await fetch('/api/session-state', {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ id: sessionId, cueVersion, data: updateData }),
+        }).catch(() => {});
+      }
+    },
+    [selectedSession]
+  );
 
   // Ensure active session claims priority=1 so Display polls and connects to this session
   useEffect(() => {
     if (selectedSession && currentView === 'game') {
+      if (isJefRehearsal(selectedSession)) return;
       const sess = selectedSession as unknown as Record<string, unknown>;
       if (sess.priority !== 1) {
         rankingService.updateSession(selectedSession.id, { priority: 1 }).catch(() => {});
@@ -231,6 +380,8 @@ export default function PresenterPage() {
         const evt = e as PBEvent;
         const rec = (evt && ('record' in evt ? evt.record : evt)) as Partial<RankingSession> | undefined;
         if (!rec || rec.id !== selectedSession.id) return;
+        // Ignore stale PB realtime echoes while local cue queue has unsent newer cues
+        if ((cueQueueRef.current?.items?.length || 0) > 0) return;
 
         // Merge incoming PB state directly into selectedSession
         setSelectedSession((prev) => prev ? { ...prev, ...rec } : null);
@@ -238,6 +389,128 @@ export default function PresenterPage() {
     });
     return () => { unsub.then(u => u()).catch(() => { }); };
   }, [selectedSession?.id]);
+
+  // Lightweight fallback telemetry poll (2s) so Presenter never misses received/expected votes if PB SSE drops
+  useEffect(() => {
+    if (currentView !== 'game' || !selectedSession?.id) return;
+    let active = true;
+    const sessionId = selectedSession.id;
+
+    const pollTelemetry = async () => {
+      try {
+        // Never overwrite Presenter's local phase/module state while durable cues are still waiting to sync!
+        const queueBusy = (cueQueueRef.current?.items?.length || 0) > 0 || cueQueueRef.current?.inFlight;
+        if (!queueBusy && Date.now() - localWriteTs.current >= 2500) {
+          const sRes = await fetch(`/api/session-state?id=${encodeURIComponent(sessionId)}`);
+          if (active && sRes.ok) {
+            const sData = await sRes.json();
+            setCueSyncState((prev) => ({ ...prev, staleServer: Boolean(sData?.stale) }));
+            if (sData?.session && sData.session.id === sessionId && !sData?.stale) {
+              syncStoredCueVersion(sessionId, extractCueVersion(sData.session));
+              setSelectedSession((prev) => (prev ? { ...prev, ...sData.session } : prev));
+            }
+          }
+        }
+
+        if (currentFase.startsWith('07/') && currentFase !== '07/01') {
+          const zRes = await fetch(`/api/zitten-vote?sessionId=${encodeURIComponent(sessionId)}&fase=${encodeURIComponent(currentFase)}`);
+          if (active && zRes.ok) {
+            const zData = await zRes.json();
+            setLiveZittenTally({
+              red: Number(zData.red) || 0,
+              blue: Number(zData.blue) || 0,
+              total: Number(zData.total) || 0,
+            });
+          }
+        } else if (currentFase === '13/02' || currentFase === '13/03') {
+          const polarity = currentFase === '13/02' ? 'positive' : 'negative';
+          const kRes = await fetch(`/api/krakende-vote?sessionId=${encodeURIComponent(sessionId)}&fase=${polarity}`);
+          if (active && kRes.ok) {
+            const kData = await kRes.json();
+            setLiveKrakendeCount(Array.isArray(kData?.votes) ? kData.votes.length : 0);
+          }
+        }
+      } catch {
+        // ignore transient network error
+      }
+    };
+
+    void pollTelemetry();
+    const interval = setInterval(pollTelemetry, 2000);
+    return () => {
+      active = false;
+      clearInterval(interval);
+    };
+  }, [currentView, selectedSession?.id, currentFase]);
+
+  const voteTelemetry = useMemo(() => {
+    if (!selectedSession) return null;
+    const rosterCount = teamService.parsePlayerNames(selectedSession.playernames || '').length || selectedSession.nr_players || 0;
+    const rawJoined = (selectedSession as unknown as Record<string, unknown>).joined_players;
+    const joinedCount = Array.isArray(rawJoined)
+      ? rawJoined.length
+      : rawJoined && typeof rawJoined === 'object'
+      ? Object.keys(rawJoined).length
+      : 0;
+    const expected = joinedCount > 0 ? joinedCount : rosterCount;
+
+    if (currentFase === '01/02' || currentFase === '01/03') {
+      return { label: 'Aangemeld', received: joinedCount, expected: rosterCount, detail: null };
+    }
+    if (currentFase === '01/07') {
+      const rawLeaders = (selectedSession as unknown as Record<string, unknown>).teamleaders;
+      const parsed =
+        typeof rawLeaders === 'string'
+          ? safeJsonParse<Record<string, Record<string, number>>>(rawLeaders)
+          : (rawLeaders as Record<string, Record<string, number>> | undefined);
+      const received = parsed
+        ? Object.entries(parsed)
+            .filter(([k]) => k.startsWith('team_'))
+            .flatMap(([, counts]) => Object.values(counts || {}))
+            .reduce((sum, n) => sum + (Number(n) || 0), 0)
+        : 0;
+      return { label: 'Teamleider-stemmen', received, expected, detail: joinedCount > 0 && rosterCount > joinedCount ? `${rosterCount} op lijst` : null };
+    }
+    if (currentFase.startsWith('07/') && currentFase !== '07/01') {
+      return {
+        label: 'Zitten & Staan',
+        received: liveZittenTally.total,
+        expected,
+        detail: `🔴 ${liveZittenTally.red} · 🔵 ${liveZittenTally.blue}`,
+      };
+    }
+    if (currentFase.startsWith('10/') && currentFase !== '10/01') {
+      const raw = moduleStates['top3_state'] || safeJsonStr((selectedSession as unknown as Record<string, unknown>).top3_state);
+      const t3 = safeJsonParse<Top3State>(raw);
+      const received = t3?.currentQuestion?.votes?.length || 0;
+      return {
+        label: t3?.currentQuestion?.phase === 'results' ? 'Top 3 (Resultaat)' : 'Top 3 stemmen',
+        received,
+        expected,
+        detail: null,
+      };
+    }
+    if (currentFase === '13/02' || currentFase === '13/03') {
+      return {
+        label: currentFase === '13/02' ? 'Krakende (+)' : 'Krakende (-)',
+        received: liveKrakendeCount,
+        expected,
+        detail: null,
+      };
+    }
+    if (currentFase.startsWith('17/') && currentFase !== '17/01' && currentFase !== '17/02') {
+      const raw = moduleStates['top10_state'] || safeJsonStr((selectedSession as unknown as Record<string, unknown>).top10_state);
+      const t10 = safeJsonParse<Top10State>(raw);
+      const received = t10?.currentQuestion?.votes?.length || 0;
+      return {
+        label: t10?.currentQuestion?.phase === 'results' ? 'Top 10 (Resultaat)' : 'Top 10 stemmen',
+        received,
+        expected,
+        detail: null,
+      };
+    }
+    return joinedCount > 0 ? { label: 'Spelers actief', received: joinedCount, expected: rosterCount, detail: null } : null;
+  }, [selectedSession, currentFase, liveZittenTally, liveKrakendeCount, moduleStates]);
 
   // Sync all module states from session (generic)
   useEffect(() => {
@@ -271,6 +544,15 @@ export default function PresenterPage() {
         <div className="w-full h-full flex flex-col items-center justify-center text-white">
           <div className="text-4xl mb-2">⏭️</div>
           <div className="text-sm opacity-80">Einde van de show</div>
+        </div>
+      );
+    }
+    const nextMotion = getMotionTitle(showIdFromHeadings(selectedSession?.headings), media.fase);
+    if (nextMotion) {
+      return (
+        <div className="relative w-full h-full">
+          <MotionTitlePlayer heading={media.heading || ''} look={nextMotion.look} particles={nextMotion.particles} font={nextMotion.font} stillAt={Infinity} />
+          <div className="absolute bottom-1 right-2 text-white/70 text-xs font-mono">{media.fase} · motion {nextMotion.look}</div>
         </div>
       );
     }
@@ -337,17 +619,6 @@ export default function PresenterPage() {
   useEffect(() => {
     setIsClient(true);
     setCurrentTime(new Date());
-  }, []);
-
-  // Load Google Font
-  useEffect(() => {
-    const link = document.createElement('link');
-    link.rel = 'stylesheet';
-    link.href = 'https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@300;400;500;600;700&display=swap';
-    document.head.appendChild(link);
-    return () => {
-      document.head.removeChild(link);
-    };
   }, []);
 
   // Update current time every second
@@ -426,6 +697,10 @@ export default function PresenterPage() {
     // Claim priority=1 for this session so the Display automatically follows it
     const claimPriorityAndStart = async () => {
       try {
+        if (isJefRehearsal(selectedSession)) {
+          await writeFaseToPB(selectedSession.id, '01/01');
+          return;
+        }
         const all = await rankingService.getAllSessions();
         for (const s of all) {
           if ((s as unknown as Record<string, unknown>).priority === 1 && s.id !== selectedSession.id) {
@@ -487,8 +762,9 @@ export default function PresenterPage() {
 
     const item = headings[nextFaseKey] || { heading: `Fase ${nextFaseKey}`, image: '' };
     const fileName = item.image || '';
-    const path = fileName ? motherfileService.fileUrl(fileName, showIdFromHeadings(selectedSession.headings)) : '';
-    const isVideo = /\.(mp4|mov|avi|m4v|webm)$/i.test(path || fileName);
+    const rawPath = fileName ? motherfileService.fileUrl(fileName, showIdFromHeadings(selectedSession.headings)) : '';
+    const path = rawPath ? resolveDisplayMedia(rawPath, mediaOrigin) : '';
+    const isVideo = /\.(mp4|mov|avi|m4v|webm)$/i.test(rawPath || fileName);
 
     return {
       type: isVideo ? ('video' as const) : ('image' as const),
@@ -737,8 +1013,9 @@ export default function PresenterPage() {
     if (!item?.image || item.image.trim() === '') return null;
     let fileName = item.image;
 
-    const path = motherfileService.fileUrl(fileName, showIdFromHeadings(selectedSession?.headings));
-    const isVideo = /\.(mp4|mov|avi|m4v|webm)$/i.test(path || fileName);
+    const rawPath = motherfileService.fileUrl(fileName, showIdFromHeadings(selectedSession?.headings));
+    const path = resolveDisplayMedia(rawPath, mediaOrigin);
+    const isVideo = /\.(mp4|mov|avi|m4v|webm)$/i.test(rawPath || fileName);
     return {
       type: isVideo ? 'video' as const : 'image' as const,
       path,
@@ -746,7 +1023,7 @@ export default function PresenterPage() {
       heading: item.heading || `Fase ${faseKey}`,
       fase: faseKey,
     };
-  }, [getHeadingsSource, selectedSession?.headings]);
+  }, [getHeadingsSource, selectedSession?.headings, mediaOrigin]);
 
   const getNextFaseGlobal = useCallback((faseKey: string) => {
     const ordered = getOrderedFasesGlobal();
@@ -988,11 +1265,55 @@ export default function PresenterPage() {
     const renderCurrentDisplayBox = () => {
       const media = getMediaForFase(currentFase);
       const headingText = getHeadingsSource()[currentFase]?.heading || `Fase ${currentFase}`;
+      const motion = getMotionTitle(showIdFromHeadings(selectedSession.headings), currentFase);
+      const audioToggle = (
+      <button
+        type="button"
+        onClick={(e) => {
+          e.stopPropagation();
+          setPresenterAudio((prev) => {
+            const next = !prev;
+            localStorage.setItem('presenter_audio_enabled', String(next));
+            if (currentVideoRef.current) {
+              currentVideoRef.current.muted = !next;
+              currentVideoRef.current.volume = 1;
+              if (next && currentVideoRef.current.paused) {
+                currentVideoRef.current.play().catch(() => {});
+              }
+            }
+            return next;
+          });
+        }}
+        className={`absolute top-2 right-2 z-20 px-2.5 py-1 rounded text-xs font-bold transition-all shadow-lg flex items-center gap-1.5 ${
+          presenterAudio
+            ? 'bg-emerald-600 hover:bg-emerald-500 text-white ring-2 ring-emerald-300'
+            : 'bg-red-950/80 hover:bg-red-900 text-red-200 border border-red-500/50'
+        }`}
+        title={presenterAudio ? 'Geluid speelt af via MacBook audio-uitgang' : 'Geluid is gedempt'}
+      >
+        <span>{presenterAudio ? '🔊' : '🔇'}</span>
+        <span>{presenterAudio ? 'Audio: AAN' : 'Audio: UIT'}</span>
+      </button>
+      );
       return (
         <div className="w-full flex flex-col items-center justify-center">
           <div className="relative w-full aspect-[16/9] bg-black overflow-hidden rounded-xl shadow-lg">
             <div className="absolute inset-0 w-full h-full" style={{ backgroundColor: '#1a1a2e' }}>
-              {media?.type === 'video' && media.path ? (
+              {motion ? (
+                <>
+                  {/* Coded motion title; the soundtrack plays here (the display is silent) */}
+                  <MotionTitlePlayer
+                    key={`${currentFase}-${headingText}`}
+                    heading={headingText}
+                    look={motion.look}
+                    particles={motion.particles}
+                    font={motion.font}
+                    soundtrackUrl={motion.soundtrackUrl}
+                    withAudio={presenterAudio}
+                  />
+                  {audioToggle}
+                </>
+              ) : media?.type === 'video' && media.path ? (
                 <>
                   <video
                     key={media.path}
@@ -1069,40 +1390,17 @@ export default function PresenterPage() {
                       }
                     }}
                     onEnded={(e) => { e.currentTarget.pause(); }}
-                  />
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setPresenterAudio((prev) => {
-                        const next = !prev;
-                        localStorage.setItem('presenter_audio_enabled', String(next));
-                        if (currentVideoRef.current) {
-                          currentVideoRef.current.muted = !next;
-                          currentVideoRef.current.volume = 1;
-                          if (next && currentVideoRef.current.paused) {
-                            currentVideoRef.current.play().catch(() => {});
-                          }
-                        }
-                        return next;
-                      });
+                    onError={() => {
+                      setMediaErrorWarning(`Video kon niet geladen worden in Presenter: ${media.name} (controleer MacBook Media Helper)`);
                     }}
-                    className={`absolute top-2 right-2 z-20 px-2.5 py-1 rounded text-xs font-bold transition-all shadow-lg flex items-center gap-1.5 ${
-                      presenterAudio
-                        ? 'bg-emerald-600 hover:bg-emerald-500 text-white ring-2 ring-emerald-300'
-                        : 'bg-red-950/80 hover:bg-red-900 text-red-200 border border-red-500/50'
-                    }`}
-                    title={presenterAudio ? 'Geluid speelt af via MacBook audio-uitgang' : 'Geluid is gedempt'}
-                  >
-                    <span>{presenterAudio ? '🔊' : '🔇'}</span>
-                    <span>{presenterAudio ? 'Audio: AAN' : 'Audio: UIT'}</span>
-                  </button>
+                  />
+                  {audioToggle}
                 </>
               ) : media?.type === 'image' && media.path ? (
                 <img src={media.path} alt={headingText} className="absolute inset-0 w-full h-full object-contain" />
               ) : null}
               {/* Heading overlay */}
-              <div className="absolute top-0 left-0 right-0 flex items-center justify-center px-4 text-center" style={{ height: '33%', background: 'linear-gradient(to bottom, rgba(0,0,0,0.6), transparent)' }}>
+              <div className={`absolute top-0 left-0 right-0 flex items-center justify-center px-4 text-center ${motion ? 'hidden' : ''}`} style={{ height: '33%', background: 'linear-gradient(to bottom, rgba(0,0,0,0.6), transparent)' }}>
                 <div className="text-white text-lg md:text-xl whitespace-pre-line" style={{ fontFamily: 'Barlow Semi Condensed, sans-serif', fontWeight: 300, textShadow: '0 2px 8px rgba(0,0,0,0.7)' }}>
                   {formatHeading(headingText)}
                 </div>
@@ -1137,6 +1435,21 @@ export default function PresenterPage() {
             <span>⚠️</span> VENSTER HEEFT GEEN FOCUS — KLIK HIER ZODAT DE FLIC KNOP (→) WERKT! <span>⚠️</span>
           </div>
         )}
+        {mediaErrorWarning && (
+          <div
+            role="alert"
+            className="shrink-0 bg-red-700 text-white font-bold text-sm py-2 px-4 flex items-center justify-between gap-3 border-b border-red-400"
+          >
+            <span>🚨 MEDIA WAARSCHUWING: {mediaErrorWarning}</span>
+            <button
+              type="button"
+              onClick={() => setMediaErrorWarning(null)}
+              className="px-2.5 py-0.5 rounded bg-white/20 hover:bg-white/30 text-xs font-bold"
+            >
+              Sluiten
+            </button>
+          </div>
+        )}
         <style dangerouslySetInnerHTML={{ __html: `
           video::-webkit-media-controls { display: none !important; }
           video::-webkit-media-controls-panel { display: none !important; }
@@ -1152,6 +1465,65 @@ export default function PresenterPage() {
               <h1 className="text-xl md:text-2xl text-gray-900" style={{ fontWeight: 300 }}>{selectedSession.showname || 'Game Title'}</h1>
               <span className="text-base md:text-lg font-semibold text-gray-700">{currentTime ? currentTime.toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' }) : '--:--'} [time]</span>
               <span className="text-base md:text-lg font-semibold text-gray-700">{gameTime} [game time]</span>
+              {voteTelemetry && (
+                <div
+                  data-testid="presenter-vote-telemetry"
+                  className={`flex items-center gap-2 px-3 py-1 rounded-full text-xs md:text-sm font-bold border shadow-sm ${
+                    voteTelemetry.expected > 0 && voteTelemetry.received >= voteTelemetry.expected
+                      ? 'bg-emerald-50 border-emerald-400 text-emerald-900'
+                      : 'bg-amber-50 border-amber-400 text-amber-950'
+                  }`}
+                >
+                  <span>📊 {voteTelemetry.label}:</span>
+                  <span className="font-mono font-extrabold">
+                    {voteTelemetry.received} / {voteTelemetry.expected || '–'}
+                  </span>
+                  {voteTelemetry.detail && <span className="text-xs opacity-80">({voteTelemetry.detail})</span>}
+                </div>
+              )}
+              <div
+                data-testid="presenter-sync-badge"
+                className={`flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold border ${
+                  cueSyncState.lastError || cueSyncState.staleServer
+                    ? 'bg-red-50 border-red-400 text-red-900'
+                    : cueSyncState.pendingCount > 0 || cueSyncState.syncing
+                    ? 'bg-amber-50 border-amber-400 text-amber-950'
+                    : 'bg-emerald-50 border-emerald-300 text-emerald-900'
+                }`}
+                title={
+                  cueSyncState.lastError
+                    ? `Laatste serverfout: ${cueSyncState.lastError}`
+                    : 'Lokale MacBook cue-wachtrij status'
+                }
+              >
+                <span>
+                  {cueSyncState.lastError || cueSyncState.staleServer
+                    ? '🔴'
+                    : cueSyncState.pendingCount > 0 || cueSyncState.syncing
+                    ? '🟡'
+                    : '🟢'}
+                </span>
+                <span>
+                  {cueSyncState.lastError || cueSyncState.staleServer
+                    ? `Lokaal OK · Server offline (${cueSyncState.pendingCount} wachtend)`
+                    : cueSyncState.pendingCount > 0 || cueSyncState.syncing
+                    ? `Lokaal OK · Server synct (${cueSyncState.pendingCount})`
+                    : 'All synced'}
+                </span>
+              </div>
+              <HealthChip health={health} onOpen={() => setShowDashboard(true)} />
+              <button
+                type="button"
+                onClick={() => void handleTogglePhotoApp()}
+                className={`px-2.5 py-1 rounded-full text-xs font-bold border transition-all ${
+                  photoAppDisabled
+                    ? 'bg-gray-200 border-gray-400 text-gray-700'
+                    : 'bg-sky-50 border-sky-300 text-sky-900 hover:bg-sky-100'
+                }`}
+                title="Schakel de Foto-app knop op telefoons uit als mobiel bereik in de zaal zwak is"
+              >
+                📸 {photoAppDisabled ? 'Foto: UIT' : 'Foto: AAN'}
+              </button>
               {currentFase === '01/01' && (
                 <div className="flex items-center gap-2">
                   <button
@@ -1170,17 +1542,33 @@ export default function PresenterPage() {
 
             {/* Right side navigation links */}
             <div className="flex items-center gap-2.5">
+              <button
+                type="button"
+                onClick={() => setShowDashboard((v) => !v)}
+                className="bg-[#0b1638] hover:bg-[#16296a] text-[#ffc857] border border-[#ffc857]/40 px-3 py-1 rounded font-bold text-xs md:text-sm cursor-pointer transition-all active:scale-95"
+                title="Open live Dashboard (D)"
+              >
+                📊 Dashboard
+              </button>
               <a
-                href="/pre-presenter"
+                href={selectedSession ? `/bots?${isJefRehearsal(selectedSession) ? 'session' : 'template'}=${encodeURIComponent(selectedSession.id)}` : '/bots'}
                 target="_blank"
                 rel="noreferrer"
-                title="Kies Halloween, Standaard of Kerst"
+                className="bg-indigo-600 text-white px-3 py-1 rounded font-bold text-xs md:text-sm"
+              >
+                🤖 Jef bots
+              </a>
+              <a
+                href={selectedSession ? `/pre-presenter?session=${encodeURIComponent(selectedSession.id)}` : '/pre-presenter'}
+                target="_blank"
+                rel="noreferrer"
+                title="Kies show & controleer lokale media voor deze sessie"
                 className="bg-[#ff2d86] hover:brightness-110 text-white px-3 py-1 rounded font-bold shadow text-xs md:text-sm transition-all active:scale-95"
               >
                 🎭 Kies Show
               </a>
               <a
-                href="/test-phones"
+                href={selectedSession ? `/test-phones?code=${encodeURIComponent(selectedSession.id)}` : '/test-phones'}
                 target="_blank"
                 rel="noreferrer"
                 className="bg-orange-600 hover:bg-orange-500 text-white px-3 py-1 rounded font-bold shadow text-xs md:text-sm transition-all active:scale-95"
@@ -1188,7 +1576,7 @@ export default function PresenterPage() {
                 📱 6 Test Phones
               </a>
               <a
-                href="/display"
+                href={selectedSession ? `/display?session=${encodeURIComponent(selectedSession.id)}` : '/display'}
                 target="_blank"
                 rel="noreferrer"
                 className="bg-indigo-600 hover:bg-indigo-500 text-white px-3 py-1 rounded font-bold shadow text-xs md:text-sm transition-all active:scale-95"
@@ -1329,6 +1717,19 @@ export default function PresenterPage() {
             ))}
           </aside>
         </main>
+        {showDashboard && (
+          <DashboardOverlay
+            session={selectedSession}
+            health={health}
+            currentFase={currentFase}
+            gameTime={gameTime}
+            mediaOrigin={mediaOrigin}
+            photoAppDisabled={photoAppDisabled}
+            cueSyncState={cueSyncState}
+            voteTelemetry={voteTelemetry}
+            onClose={() => setShowDashboard(false)}
+          />
+        )}
       </div>
     );
   };
@@ -1339,11 +1740,11 @@ export default function PresenterPage() {
     const playerNames = teamService.parsePlayerNames(selectedSession.playernames);
     const savedVariant = safeJsonParse<{ _variant?: string }>(selectedSession.headings)?._variant;
     const activeVariant = getShowVariant(savedVariant, typeof window !== 'undefined' ? window.location.hostname : undefined);
-    const showChoices: { id: ShowVariantId; label: string; description: string }[] = [
-      { id: 'standard', label: 'RankingNW', description: 'De klassieke Ranking show' },
-      { id: 'halloween', label: 'Halloween', description: 'Creepy Ranking' },
-      { id: 'christmas', label: 'Kerst', description: 'Merry Christmas Ranking' },
-    ];
+    const showChoices: { id: ShowVariantId; label: string; description: string }[] = listShowPacks().map((p) => ({
+      id: p.id,
+      label: p.name,
+      description: p.branding === 'creepy' ? 'Creepy Ranking thema' : `Klassieke Ranking (${p.id})`,
+    }));
 
     return (
       <div className="bg-white rounded-lg shadow-md p-6" style={{ fontFamily: 'Barlow Semi Condensed, sans-serif' }}>
@@ -1395,6 +1796,7 @@ export default function PresenterPage() {
             </div>
           </div>
           <div className="flex items-center gap-4">
+            <a href={`/bots?${isJefRehearsal(selectedSession) ? 'session' : 'template'}=${encodeURIComponent(selectedSession.id)}`} target="_blank" rel="noreferrer" className="rounded-lg bg-indigo-600 px-4 py-3 font-bold text-white">🤖 Jef bots</a>
             <button
               onClick={handleResetGameData}
               disabled={isResetting}

@@ -3,13 +3,9 @@
 import { useState, useEffect, Suspense } from 'react';
 import { useSearchParams } from 'next/navigation';
 import PocketBase from 'pocketbase';
-import { Barlow_Semi_Condensed } from 'next/font/google';
+import QRCode from 'qrcode';
 
-const barlowSemiCondensed = Barlow_Semi_Condensed({
-  weight: ['400', '600', '700'],
-  subsets: ['latin'],
-  display: 'swap',
-});
+const barlowSemiCondensed = { className: '' };
 
 const pb = new PocketBase('https://pb.pinkmilk.eu');
 pb.autoCancellation(false);
@@ -841,16 +837,26 @@ function MeDisplayView() {
     return () => window.removeEventListener('keypress', handleKeyPress);
   }, []);
 
+  const [localQrSrc, setLocalQrSrc] = useState<string>('');
+  useEffect(() => {
+    if (!qrUrl) return;
+    QRCode.toDataURL(qrUrl, { width: 240, margin: 1 })
+      .then(setLocalQrSrc)
+      .catch(() => setLocalQrSrc(''));
+  }, [qrUrl]);
+
   return (
-    <div className={`h-screen w-screen bg-gradient-to-b from-gray-900 via-blue-900 to-gray-900 text-white overflow-hidden flex flex-col ${barlowSemiCondensed.className}`} style={{ fontWeight: 400 }}>
+    <div className={`h-screen w-screen bg-gradient-to-b from-gray-900 via-blue-900 to-gray-900 text-white overflow-hidden flex flex-col ${barlowSemiCondensed.className}`} style={{ fontFamily: '"Barlow Semi Condensed", sans-serif', fontWeight: 400 }}>
       {/* QR Code - Top Right, aligned with images */}
       <div className="absolute top-[calc(50%-45vh)] right-4 bg-white p-2 rounded-lg shadow-xl z-10">
         <div className="w-52 h-52 bg-white flex items-center justify-center">
-          <img 
-            src={`https://api.qrserver.com/v1/create-qr-code/?size=240x240&data=${encodeURIComponent(qrUrl)}`}
-            alt="QR Code"
-            className="w-full h-full"
-          />
+          {localQrSrc ? (
+            <img 
+              src={localQrSrc}
+              alt="QR Code"
+              className="w-full h-full"
+            />
+          ) : null}
         </div>
       </div>
 

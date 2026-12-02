@@ -369,8 +369,6 @@ export default function PresentationPage() {
   return (
     <>
       <style jsx global>{`
-        @import url('https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@400;600&display=swap');
-        
         .animated-gradient {
           background: linear-gradient(-45deg, #1a1a4e, #2d1b69, #0f3460, #16213e, #4a1942, #8B0000, #FF4500, #2d1b69, #1a1a4e);
           background-size: 600% 600%;

@@ -2,6 +2,7 @@
   "id": "halloween",
   "name": "Creepy Ranking (Halloween)",
   "emoji": "🎃",
+  "branding": "creepy",
   "colors": {
     "theme": "#ff7518",
     "accent": "#8a2be2",
@@ -10,6 +11,10 @@
   },
   "logo": "ranking_logo.webp",
   "trailer": "trailercreepy.m4v",
+  "motionTitles": {
+    "font": "Anton",
+    "soundtrack": "zitten-soundtrack.m4a"
+  },
   "headings": {
     "01/00": {
       "heading": "In welk team zit je?",
@@ -53,47 +58,146 @@
     },
     "07/05": {
       "heading": "Superfoods /n Ik zweer erbij",
-      "image": "RankingSuperfoods.m4v"
+      "image": "RankingSuperfoods.m4v",
+      "motion": "B",
+      "particles": [
+        "🥑",
+        "🫐",
+        "🥦",
+        "🍓",
+        "🥝",
+        "🌿"
+      ]
     },
     "07/06": {
       "heading": "Ik flirt soms /n om iets te krijgen",
-      "image": "RankingFlirt.m4v"
+      "image": "RankingFlirt.m4v",
+      "motion": "C",
+      "particles": [
+        "💋",
+        "💕",
+        "😘",
+        "😉",
+        "💘",
+        "🌹"
+      ]
     },
     "07/07": {
       "heading": "Houseparty /n Niks leukers dan",
-      "image": "RankingHouseparty.m4v"
+      "image": "RankingHouseparty.m4v",
+      "motion": "B",
+      "particles": [
+        "🎉",
+        "🪩",
+        "🎈",
+        "🍾",
+        "🎶",
+        "✨"
+      ]
     },
     "07/08": {
       "heading": "Socials checken /n Het eerste wat ik doe",
-      "image": "RankingSocials.m4v"
+      "image": "RankingSocials.m4v",
+      "motion": "C",
+      "particles": [
+        "📱",
+        "❤️",
+        "👍",
+        "💬",
+        "🔔",
+        "⭐"
+      ]
     },
     "07/09": {
       "heading": "Kleding /n Mijn hele salaris gaat op aan",
-      "image": "RankingKleding.m4v"
+      "image": "RankingKleding.m4v",
+      "motion": "B",
+      "particles": [
+        "👗",
+        "👠",
+        "👜",
+        "🕶️",
+        "👕",
+        "💳"
+      ]
     },
     "07/10": {
       "heading": "In een 'all-in' /n Ik zweer bij een vakantie",
-      "image": "All-In.m4v"
+      "image": "All-In.m4v",
+      "motion": "C",
+      "particles": [
+        "🌴",
+        "☀️",
+        "🍹",
+        "🏖️",
+        "✈️",
+        "🍉"
+      ]
     },
     "07/11": {
       "heading": "Sauna /n Ik vind dat zo vies",
-      "image": "RankingSauna.m4v"
+      "image": "RankingSauna.m4v",
+      "motion": "B",
+      "particles": [
+        "💧",
+        "♨️",
+        "🧖",
+        "🔥",
+        "🧴",
+        "💦"
+      ]
     },
     "07/12": {
       "heading": "Met een collega /n Heb ik weleens wat gehad",
-      "image": "RankingCollega.m4v"
+      "image": "RankingCollega.m4v",
+      "motion": "C",
+      "particles": [
+        "💼",
+        "☕",
+        "📎",
+        "💋",
+        "🖇️",
+        "📅"
+      ]
     },
     "07/13": {
       "heading": "Billen /n Ik val echt op",
-      "image": "RankingBillen.m4v"
+      "image": "RankingBillen.m4v",
+      "motion": "B",
+      "particles": [
+        "🍑",
+        "🍑",
+        "🍑",
+        "💥",
+        "👀",
+        "✨"
+      ]
     },
     "07/14": {
       "heading": "Gat in mijn hand /n Ik heb een enorm",
-      "image": "RankingGat.m4v"
+      "image": "RankingGat.m4v",
+      "motion": "C",
+      "particles": [
+        "💸",
+        "💶",
+        "🪙",
+        "💳",
+        "🛍️",
+        "💰"
+      ]
     },
     "07/15": {
       "heading": "Teveel /n Ik drink nooit",
-      "image": "RankingDrink.m4v"
+      "image": "RankingDrink.m4v",
+      "motion": "B",
+      "particles": [
+        "🍺",
+        "🍷",
+        "🥂",
+        "🍸",
+        "🍾",
+        "🫧"
+      ]
     },
     "10/01": {
       "heading": "De Top 3",
@@ -108,7 +212,7 @@
       "image": "frankenstein.webp"
     },
     "10/07": {
-      "heading": "Je vliegtuig stort neer in de Andes. /n Wie eet je als eerste op ?",
+      "heading": "Je vliegtuig stort neer in de Andes. /n Wie eet je als eerste op?",
       "image": "zombie.webp"
     },
     "10/08": {

@@ -1,6 +1,7 @@
 'use client';
 
 import { showIdFromHeadings } from '../../../rankingengine/packs.ts';
+import { useSyncActiveShow } from '../../../rankingengine/activeShow.ts';
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import Image from 'next/image';
 import { ShowLogo } from '@/show/branding';
@@ -10,8 +11,9 @@ import '@/modules/fases/auto-register';
 import { FASES, findFaseModule } from '@/modules/fases';
 import { safeJsonStr } from '@/lib/jsonUtils';
 import { useSingleFlightPoll } from '@/lib/useSingleFlightPoll';
+import { buildUniversalPhotoAppUrl } from '@/lib/photoAppUrl';
 
-const APP_VERSION = 'v9.4.51';
+const APP_VERSION = 'v9.4.53';
 
 function getPlayerStorageKey(baseKey: string): string {
   if (typeof window === 'undefined') return baseKey;
@@ -134,6 +136,7 @@ const MemoTypewriterHeading = React.memo(
 export default function PlayerPage() {
   const [teamNumber, setTeamNumber] = useState('');
   const [currentSession, setCurrentSession] = useState<RankingSession | null>(null);
+  useSyncActiveShow(currentSession?.headings);
   const [sessionError, setSessionError] = useState<string | null>(null);
   const [teamMembers, setTeamMembers] = useState<string[]>([]);
   const [showTeamInfo, setShowTeamInfo] = useState(false);
@@ -146,6 +149,18 @@ export default function PlayerPage() {
   const [currentPhase, setCurrentPhase] = useState<'intro' | 'team' | 'team_wait' | 'name' | 'intro_step' | 'teamleader' | 'complete'>('team');
   const [, setPlayerData] = useState<{ teamNumber: string, playerName: string } | null>(null);
   const [votedTeamLeader, setVotedTeamLeader] = useState<string | null>(null);
+  const [leaderVoteStatus, setLeaderVoteStatus] = useState<'idle' | 'sending' | 'saved' | 'failed'>('idle');
+  const [pendingLeaderName, setPendingLeaderName] = useState<string | null>(null);
+  const [leaderVoteError, setLeaderVoteError] = useState<string | null>(null);
+  const [mobileDataAcked, setMobileDataAcked] = useState<boolean>(false);
+  const [connectionStatus, setConnectionStatus] = useState<'ok' | 'stale' | 'offline'>('ok');
+  const lastEtagRef = useRef<string>('');
+  const clientIdRef = useRef<string>(
+    typeof window !== 'undefined'
+      ? Math.random().toString(36).slice(2, 10)
+      : 'ssr'
+  );
+  const consecutivePollErrorsRef = useRef<number>(0);
 
   // Dynamic heading states
   const [currentHeading, setCurrentHeading] = useState<string[]>([]);
@@ -381,6 +396,7 @@ export default function PlayerPage() {
     if (lastSessionId && lastSessionId !== currentSession.id) {
       console.log('New game session detected. Clearing player data.');
       localStorage.removeItem(getPlayerStorageKey('rankingPlayerData'));
+      lastEtagRef.current = '';
       setTeamNumber('');
       setSelectedPlayerName('');
       setTeamMembers([]);
@@ -388,7 +404,26 @@ export default function PlayerPage() {
       setCurrentPhase('team');
     }
     localStorage.setItem(getPlayerStorageKey('rankingSessionId'), currentSession.id);
-  }, [currentSession]);
+
+    // Check per-session 4G/5G welcome screen acceptance so mid-show refresh goes straight back to gameplay
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('testName')) {
+      setMobileDataAcked(true);
+    } else {
+      const ackKey = getPlayerStorageKey(`rankingMobileDataAck_${currentSession.id}`);
+      setMobileDataAcked(localStorage.getItem(ackKey) === '1');
+    }
+  }, [currentSession?.id, currentSession?.current_fase, currentPhase]);
+
+  const handleConfirmMobileData = () => {
+    if (currentSession?.id && typeof window !== 'undefined') {
+      try {
+        const ackKey = getPlayerStorageKey(`rankingMobileDataAck_${currentSession.id}`);
+        localStorage.setItem(ackKey, '1');
+      } catch {}
+    }
+    setMobileDataAcked(true);
+  };
 
   // Track which heading keys have animated, so we never animate the same content twice
   const animatedKeysRef = useRef<Set<string>>(new Set());
@@ -468,7 +503,7 @@ export default function PlayerPage() {
     }
   };
 
-  // Poll session state via single-flight cache proxy with jitter (avoids request storms)
+  // Poll compact phone session state (?view=phone&v=<etag>) with 304 Not Modified + visibility pause + standby backoff
   const pollPlayerSession = useCallback(async (signal: AbortSignal) => {
     if (!currentSession?.id) return;
     try {
@@ -476,30 +511,73 @@ export default function PlayerPage() {
       const params = new URLSearchParams(window.location.search);
       const pollId = params.get('code') ? sessionId : 'latest';
 
-      const res = await fetch(`/api/session-state?id=${encodeURIComponent(pollId)}`, { signal });
-      if (!res.ok) return;
-      const { session: fresh } = await res.json();
+      let savedPlayerId = '';
+      try {
+        savedPlayerId = JSON.parse(localStorage.getItem(getPlayerStorageKey('rankingPlayerData')) || '{}')?.playerId || '';
+      } catch {}
+
+      const q = new URLSearchParams({
+        id: pollId,
+        view: 'phone',
+        c: clientIdRef.current,
+      });
+      const connType = (navigator as unknown as { connection?: { type?: string } }).connection?.type;
+      if (connType === 'cellular') q.set('net', 'mobile');
+      else if (connType === 'wifi' || connType === 'ethernet') q.set('net', 'wifi');
+      if (savedPlayerId) q.set('pid', savedPlayerId);
+      if (selectedPlayerName) q.set('pname', selectedPlayerName);
+      if (lastEtagRef.current) q.set('v', lastEtagRef.current);
+      // Only request full roster if we don't already have playernames cached locally
+      if (currentSession.playernames && !currentSession.current_fase?.startsWith('01/')) {
+        q.set('roster', '0');
+      }
+
+      const res = await fetch(`/api/session-state?${q.toString()}`, { signal, cache: 'no-store' });
+      if (res.status === 304) {
+        consecutivePollErrorsRef.current = 0;
+        if (connectionStatus !== 'ok') setConnectionStatus('ok');
+        return;
+      }
+      if (!res.ok) {
+        consecutivePollErrorsRef.current += 1;
+        if (consecutivePollErrorsRef.current >= 2) setConnectionStatus('offline');
+        return;
+      }
+
+      const payload = await res.json();
+      const fresh = payload?.session;
       if (!fresh) return;
 
+      consecutivePollErrorsRef.current = 0;
+      setConnectionStatus(payload?.stale ? 'stale' : 'ok');
+      if (payload?.etag) {
+        lastEtagRef.current = payload.etag;
+      }
+
       if (fresh.id !== currentSession.id) {
+        lastEtagRef.current = '';
         setCurrentSession(fresh);
         return;
       }
 
-      // Parse module states
+      // Parse module states present in compact payload
       Object.values(FASES).forEach((mod) => {
         const sf = mod.stateField;
-        if (!sf) return;
+        if (!sf || fresh[sf] === undefined) return;
         const str = safeJsonStr(fresh[sf]);
         if (str) setModuleStates((prev) => (prev[sf] === str ? prev : { ...prev, [sf]: str }));
       });
 
       setCurrentSession((prev: RankingSession | null) => {
         if (!prev) return fresh;
+        const mergedPlayernames = fresh.playernames !== undefined ? fresh.playernames : prev.playernames;
+        const mergedJoined = fresh.joined_players !== undefined ? fresh.joined_players : prev.joined_players;
+        const mergedLeaders = fresh.teamleaders !== undefined ? fresh.teamleaders : (prev as Record<string, unknown>).teamleaders;
+
         const prevJoined = JSON.stringify(prev.joined_players || []);
-        const freshJoined = JSON.stringify(fresh.joined_players || []);
+        const freshJoined = JSON.stringify(mergedJoined || []);
         const prevLeaders = JSON.stringify((prev as Record<string, unknown>).teamleaders || {});
-        const freshLeaders = JSON.stringify((fresh as Record<string, unknown>).teamleaders || {});
+        const freshLeaders = JSON.stringify(mergedLeaders || {});
 
         if (fresh.current_fase === '01/01' && prev.current_fase !== '01/01') {
           try {
@@ -507,34 +585,59 @@ export default function PlayerPage() {
             localStorage.removeItem('krakende_pos_choice');
             localStorage.removeItem('krakende_neg_choice');
             localStorage.removeItem('me_player_data');
-          } catch (e) {}
+          } catch {}
           setTeamNumber('');
           setSelectedPlayerName('');
           setTeamMembers([]);
           setShowTeamInfo(false);
           setVotedTeamLeader(null);
+          setLeaderVoteStatus('idle');
           setCurrentPhase('team');
         }
 
         if (
           prev.current_fase === fresh.current_fase &&
+          prev.headings === fresh.headings &&
+          prev.playernames === mergedPlayernames &&
           prevJoined === freshJoined &&
-          prevLeaders === freshLeaders
+          prevLeaders === freshLeaders &&
+          prev.photoAppDisabled === fresh.photoAppDisabled
         ) {
           return prev;
         }
         return {
           ...prev,
           ...fresh,
+          playernames: mergedPlayernames,
+          joined_players: mergedJoined,
+          teamleaders: mergedLeaders,
         };
       });
-    } catch { /* silent */ }
-  }, [currentSession?.id]);
+    } catch (err: unknown) {
+      if ((err as { name?: string })?.name !== 'AbortError') {
+        consecutivePollErrorsRef.current += 1;
+        if (consecutivePollErrorsRef.current >= 2) setConnectionStatus('offline');
+      }
+    }
+  }, [currentSession?.id, currentSession?.playernames, currentSession?.current_fase, selectedPlayerName, connectionStatus]);
 
-  useSingleFlightPoll(pollPlayerSession, 1000, {
+  const getPhonePollInterval = useCallback(() => {
+    const fase = currentSession?.current_fase || '';
+    const isStandbyOrTrailer =
+      fase === '01/04' ||
+      fase === '01/05' ||
+      fase === '07/01' ||
+      fase === '10/01' ||
+      fase === '13/01' ||
+      fase === '17/01';
+    return isStandbyOrTrailer ? 3000 : 1200;
+  }, [currentSession?.current_fase]);
+
+  useSingleFlightPoll(pollPlayerSession, getPhonePollInterval, {
     enabled: !!currentSession?.id,
     jitterMs: 300,
     timeoutMs: 8000,
+    pauseWhenHidden: true,
   });
 
   // Fade out and close the welcome popup (1s)
@@ -568,37 +671,80 @@ export default function PlayerPage() {
   };
 
   const submitTeamLeaderVote = async (leaderName: string) => {
-    if (!currentSession) return;
+    if (!currentSession || leaderVoteStatus === 'sending') return;
     const clean = (n: string) => (n || '').replace(/^\d+[\s_-]*/, '').trim().toLowerCase();
     if (selectedPlayerName && clean(leaderName) === clean(selectedPlayerName)) {
       console.warn('Cannot vote for yourself as team leader');
       return;
     }
-    setVotedTeamLeader(leaderName);
+
+    setPendingLeaderName(leaderName);
+    setLeaderVoteError(null);
+    setLeaderVoteStatus('sending');
+
+    let savedPlayerId = '';
+    if (typeof window !== 'undefined') {
+      try {
+        savedPlayerId = JSON.parse(localStorage.getItem(getPlayerStorageKey('rankingPlayerData')) || '{}')?.playerId || '';
+      } catch {}
+    }
+    const idempotencyKey = `${currentSession.id}::01/07::${savedPlayerId || `${teamNumber}:${selectedPlayerName}`}`;
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 8000);
 
     try {
-      // Fetch fresh vote state via server API
-      const freshRes = await fetch(`/api/session-state?id=${currentSession.id}`);
-      const freshJson = await freshRes.json();
-      // teamleaders is a JSON-type field in PocketBase — read as object directly
-      const currentVotes: Record<string, Record<string, number>> =
-        (freshJson?.session?.teamleaders as Record<string, Record<string, number>>) || {};
-
-      const teamKey = `team_${teamNumber}`;
-      if (!currentVotes[teamKey]) currentVotes[teamKey] = {};
-      if (!currentVotes[teamKey][leaderName]) currentVotes[teamKey][leaderName] = 0;
-      currentVotes[teamKey][leaderName] += 1;
-
-      // Write back as actual object — PocketBase JSON field requires an object, not a string
-      await fetch('/api/session-state', {
+      const response = await fetch('/api/session-state', {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ id: currentSession.id, data: { teamleaders: currentVotes } }),
+        signal: controller.signal,
+        body: JSON.stringify({
+          id: currentSession.id,
+          action: 'vote_teamleader',
+          playerId: savedPlayerId || undefined,
+          playerName: selectedPlayerName,
+          leaderName,
+          teamNumber: Number(teamNumber),
+          idempotencyKey,
+        }),
       });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok || data?.success !== true) {
+        setVotedTeamLeader(null);
+        setLeaderVoteStatus('failed');
+        setLeaderVoteError(data?.error || 'Stem kon niet worden opgeslagen.');
+        return;
+      }
+      setVotedTeamLeader(leaderName);
+      setLeaderVoteStatus('saved');
     } catch (e) {
       console.error('Failed to save team leader vote', e);
+      setVotedTeamLeader(null);
+      setLeaderVoteStatus('failed');
+      setLeaderVoteError('Geen verbinding met de server. Tik op Opnieuw versturen.');
+    } finally {
+      clearTimeout(timer);
     }
   };
+
+  // Restore server-confirmed team leader vote on reload
+  useEffect(() => {
+    if (!currentSession || !teamNumber || !selectedPlayerName) return;
+    const rawLeaders = (currentSession as Record<string, unknown>).teamleaders;
+    let parsedLeaders: Record<string, unknown> | null = null;
+    if (typeof rawLeaders === 'string') {
+      try { parsedLeaders = JSON.parse(rawLeaders); } catch { parsedLeaders = null; }
+    } else if (rawLeaders && typeof rawLeaders === 'object') {
+      parsedLeaders = rawLeaders as Record<string, unknown>;
+    }
+    const voters = parsedLeaders?._voters as Record<string, unknown> | undefined;
+    const cleanVoter = selectedPlayerName.replace(/^\d+[\s_-]*/, '').trim();
+    const voterKey = `${Number(teamNumber)}:${cleanVoter}`;
+    const serverLeader = voters?.[voterKey];
+    if (serverLeader && !votedTeamLeader) {
+      setVotedTeamLeader(typeof serverLeader === 'string' ? serverLeader : 'Opgeslagen');
+      setLeaderVoteStatus('saved');
+    }
+  }, [currentSession, teamNumber, selectedPlayerName, votedTeamLeader]);
 
   const handleNameSelection = async (name: string) => {
     setSelectedPlayerName(name);
@@ -632,6 +778,80 @@ export default function PlayerPage() {
     }
   };
 
+  const phoneStateMarker = <span hidden data-ranking-phone={JSON.stringify({
+    sessionId: currentSession?.id, fase: currentSession?.current_fase, phase: currentPhase,
+    playerName: selectedPlayerName, team: teamNumber,
+    turn: Object.entries(moduleStates).map(([key, raw]) => {
+      try { const state = JSON.parse(raw); return [key, state.phase, state.currentQuestion?.phase, state.currentQuestion?.questionIndex]; }
+      catch { return [key]; }
+    }),
+  })} />;
+
+  const connectionBanner =
+    connectionStatus !== 'ok' ? (
+      <div
+        role="status"
+        className="fixed top-0 left-0 right-0 z-[10000] bg-amber-500/95 text-gray-950 text-xs font-extrabold text-center py-1 px-3 shadow-md"
+      >
+        {connectionStatus === 'offline'
+          ? '⚡ Verbinding met de show-server herstellen… even geduld'
+          : '⚠️ Trage verbinding gedetecteerd — controleer of 4G/5G aan staat'}
+      </div>
+    ) : null;
+
+  // Friendly 4G/5G Mobile Data Welcome Screen (shown once per session before joining/gameplay)
+  if (currentSession && !isInitializing && !mobileDataAcked) {
+    return (
+      <div
+        className="min-h-screen flex flex-col justify-between p-6 text-white relative overflow-hidden"
+        style={{
+          fontFamily: '"Barlow Semi Condensed", "Barlow", sans-serif',
+          background: 'linear-gradient(145deg, #0A1752 0%, #16246b 45%, #2b1454 100%)',
+        }}
+      >
+        {phoneStateMarker}
+        {connectionBanner}
+        <div
+          className="w-full rounded-2xl py-3 flex items-center justify-center bg-cover bg-center shadow-lg"
+          style={{ backgroundImage: 'url(/assets/band.webp)', minHeight: '96px' }}
+        >
+          <ShowLogo />
+        </div>
+
+        <div className="my-auto py-6 max-w-sm mx-auto w-full flex flex-col items-center text-center gap-4">
+          <div className="w-16 h-16 rounded-2xl bg-amber-400/20 border-2 border-amber-300 flex items-center justify-center text-3xl shadow-lg">
+            📶
+          </div>
+          <h1 className="text-3xl sm:text-4xl font-extrabold tracking-wide text-white leading-tight">
+            Super dat je meedoet!
+          </h1>
+          <p className="text-lg text-white/95 leading-snug">
+            We willen dat jouw telefoon vandaag zo soepel en snel mogelijk werkt. Zet daarom nu even je{' '}
+            <strong className="text-amber-300">Wi-Fi uit</strong> en speel mee op{' '}
+            <strong className="text-amber-300">mobiele data (4G / 5G)</strong>.
+          </p>
+          <div className="bg-white/10 border border-white/25 rounded-2xl p-4 text-sm text-white/90 leading-relaxed">
+            Met zoveel spelers tegelijk op dezelfde zaal-Wi-Fi kan een zwak signaal ervoor zorgen dat je stem net te laat binnenkomt en je punten mist.
+            <span className="block mt-2 text-emerald-300 font-semibold">
+              💡 Geen zorgen: dit spel verstuurt alleen piepkleine tekst-stemmen en verbruikt vrijwel geen data!
+            </span>
+          </div>
+        </div>
+
+        <div className="max-w-sm mx-auto w-full pb-4">
+          <button
+            type="button"
+            data-jef-action="mobile-data-continue"
+            onClick={handleConfirmMobileData}
+            className="w-full py-4 px-6 rounded-2xl bg-gradient-to-r from-amber-400 to-orange-400 hover:from-amber-300 hover:to-orange-300 text-gray-950 font-black text-xl uppercase tracking-wide shadow-2xl border-2 border-white active:scale-95 transition-all"
+          >
+            Ik speel op 4G/5G — Doe mee! →
+          </button>
+        </div>
+      </div>
+    );
+  }
+
   // Render module PlayerView if a registered fase module matches the current fase
   // Always render game modules (outside 01/) so players are never locked out
   if (currentSession?.current_fase && (!currentSession.current_fase.startsWith('01/') || currentPhase === 'complete')) {
@@ -658,6 +878,8 @@ export default function PlayerPage() {
       }
 
       return (
+        <>{phoneStateMarker}
+        {connectionBanner}
         <mod.PlayerView
           faseKey={currentSession.current_fase}
           sessionId={currentSession.id}
@@ -673,6 +895,7 @@ export default function PlayerPage() {
           }}
           allPlayerNames={allPlayerNames}
         />
+        </>
       );
     }
   }
@@ -704,10 +927,8 @@ export default function PlayerPage() {
         background: 'linear-gradient(135deg, #0d0814 0%, #1a0a26 30%, #260c18 60%, #170709 85%, #08060a 100%)'
       }}
     >
-      <link
-        rel="stylesheet"
-        href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@300;400;500;600;700;800;900&display=swap"
-      />
+      {phoneStateMarker}
+      {connectionBanner}
       <div
         onClick={() => {
           if (window.confirm('Reset iPhone local storage for this session?')) {
@@ -795,6 +1016,7 @@ export default function PlayerPage() {
                       return (
                         <button
                           key={t}
+                          data-jef-team={t}
                           onClick={() => setTeamNumber(String(t))}
                           className={`rounded-full flex items-center justify-center font-bold transition-all active:scale-95 shadow-xl ${
                             isSelected
@@ -818,6 +1040,7 @@ export default function PlayerPage() {
                       <>
                         <button
                           onClick={handleTeamSubmit}
+                          data-jef-action="team-confirm"
                           disabled={isLoading}
                           className="w-full py-3 px-6 rounded-full text-2xl font-bold bg-[#0A1752] text-white border-2 border-white shadow-xl active:scale-95 transition-all animate-scale-in flex items-center justify-center hover:bg-[#08134A]"
                           style={{ fontFamily: 'Barlow Semi Condensed, sans-serif' }}
@@ -894,17 +1117,37 @@ export default function PlayerPage() {
               {currentSession?.current_fase === '01/06' ? (
                 <div className="w-full flex flex-col items-center mt-3 pt-3 border-t border-white/20 gap-3">
                   {(() => {
-                    let photoShowId = currentSession?.id || '';
-                    if (currentSession?.photocircle) {
-                      if (currentSession.photocircle.includes('showId=')) {
-                        const m = currentSession.photocircle.match(/showId=([a-zA-Z0-9]+)/);
-                        if (m) photoShowId = m[1];
-                      } else if (!currentSession.photocircle.includes('http') && currentSession.photocircle.trim().length > 5) {
-                        photoShowId = currentSession.photocircle.trim();
-                      }
+                    const isPhotoDisabled = Boolean(
+                      currentSession?.photoAppDisabled ||
+                        (() => {
+                          try {
+                            return JSON.parse(String(currentSession?.headings || '{}'))?._disablePhotoApp;
+                          } catch {
+                            return false;
+                          }
+                        })()
+                    );
+                    if (isPhotoDisabled) {
+                      return (
+                        <div className="text-sm text-white/90 font-medium">
+                          Maak samen een leuke groepsselfie met je eigen camera!
+                        </div>
+                      );
                     }
                     const cleanTeam = teamNumber && teamNumber !== '0' ? teamNumber : '';
-                    const photoAppHref = `https://www.pinkmilk.eu/phone/media.html?showId=${photoShowId}${selectedPlayerName ? `&playerName=${encodeURIComponent(selectedPlayerName)}` : ''}${cleanTeam ? `&team=${encodeURIComponent(cleanTeam)}` : ''}`;
+                    const returnToPlayer =
+                      typeof window !== 'undefined'
+                        ? `${window.location.origin}/player?code=${encodeURIComponent(currentSession?.id || '')}`
+                        : `/player?code=${encodeURIComponent(currentSession?.id || '')}`;
+                    const photoAppHref = buildUniversalPhotoAppUrl({
+                      sessionId: currentSession?.id || '',
+                      photocircle: currentSession?.photocircle,
+                      showName: String(currentSession?.showname || currentSession?.gamename || 'Ranking Show'),
+                      playerName: selectedPlayerName,
+                      teamNumber: cleanTeam,
+                      returnUrl: returnToPlayer,
+                      returnLabel: 'Terug naar Ranking',
+                    });
                     return (
                       <div className="w-full flex flex-col items-center gap-2">
                         <a
@@ -994,6 +1237,51 @@ export default function PlayerPage() {
             </div>
           )}
 
+          {/* Sending / Failed Team Leader Vote View (never mark saved before server acknowledgement) */}
+          {(currentPhase === 'teamleader' || currentSession?.current_fase === '01/07') && !votedTeamLeader && (leaderVoteStatus === 'sending' || leaderVoteStatus === 'failed') && (
+            <div className="w-full h-full flex flex-col items-center justify-center px-4 text-center">
+              <div className="bg-white/20 backdrop-blur-md px-6 py-6 rounded-2xl border-2 border-white/40 shadow-xl text-white max-w-xs w-full flex flex-col items-center gap-3">
+                {leaderVoteStatus === 'sending' ? (
+                  <>
+                    <div className="w-14 h-14 rounded-full border-4 border-white/30 border-t-white animate-spin" />
+                    <div className="text-xl font-bold uppercase">Stem versturen…</div>
+                    <div className="text-2xl font-black text-yellow-300 uppercase">{pendingLeaderName}</div>
+                  </>
+                ) : (
+                  <>
+                    <div className="w-14 h-14 rounded-2xl bg-red-600 border border-white/40 flex items-center justify-center text-3xl font-bold">
+                      !
+                    </div>
+                    <div className="text-xl font-bold uppercase">Stem nog niet opgeslagen</div>
+                    <div className="text-yellow-300 font-bold text-lg">{pendingLeaderName}</div>
+                    <div className="text-xs text-red-200">{leaderVoteError}</div>
+                    {pendingLeaderName && (
+                      <button
+                        type="button"
+                        data-jef-action="vote-retry"
+                        onClick={() => void submitTeamLeaderVote(pendingLeaderName)}
+                        className="w-full py-3 px-4 rounded-xl bg-amber-400 text-gray-950 font-extrabold text-base uppercase tracking-wide shadow-lg active:scale-95 transition-all"
+                      >
+                        ↻ Opnieuw versturen
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setLeaderVoteStatus('idle');
+                        setLeaderVoteError(null);
+                        setPendingLeaderName(null);
+                      }}
+                      className="text-xs underline text-white/80 hover:text-white"
+                    >
+                      Andere teamleider kiezen
+                    </button>
+                  </>
+                )}
+              </div>
+            </div>
+          )}
+
           {/* Confirmed Team Leader Vote View */}
           {(currentPhase === 'teamleader' || currentSession?.current_fase === '01/07') && votedTeamLeader && (
             <div className="w-full h-full flex flex-col items-center justify-center px-4 text-center">
@@ -1018,7 +1306,7 @@ export default function PlayerPage() {
           )}
 
           {/* Grid of names: shown during 'name' phase (if player hasn't chosen yet) OR during 'teamleader' phase (if not voted yet) */}
-          {((currentPhase === 'name' && !selectedPlayerName) || ((currentPhase === 'teamleader' || currentSession?.current_fase === '01/07') && !votedTeamLeader)) && teamNumber && teamMembers.length > 0 && (
+          {((currentPhase === 'name' && !selectedPlayerName) || ((currentPhase === 'teamleader' || currentSession?.current_fase === '01/07') && !votedTeamLeader && leaderVoteStatus === 'idle')) && teamNumber && teamMembers.length > 0 && (
             <div className="w-full h-full flex flex-col overflow-y-auto">
               {(() => {
                 const isLeaderPhase = currentPhase === 'teamleader' || currentSession?.current_fase === '01/07';
@@ -1081,6 +1369,8 @@ export default function PlayerPage() {
                         return (
                           <button
                             key={`${member}-${isLeaderPhase ? 'leader' : 'name'}`}
+                            data-jef-name={!isLeaderPhase ? member : undefined}
+                            data-jef-leader={isLeaderPhase ? member : undefined}
                             onClick={() => isLeaderPhase ? submitTeamLeaderVote(member) : handleNameSelection(member)}
                             className="w-full h-full bg-gradient-to-r from-pink-300 to-purple-400 text-gray-800 rounded-lg text-center font-bold border-2 border-white shadow-md overflow-hidden animate-fade-in hover:from-pink-400 hover:to-purple-500 transition-all active:scale-95 flex items-center justify-center uppercase tracking-wide leading-tight"
                             style={{

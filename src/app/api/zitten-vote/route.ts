@@ -1,5 +1,11 @@
 import { NextResponse } from 'next/server';
 import { getServerPocketBase } from '@/lib/pbServer';
+import {
+  withSessionMutation,
+  upsertCollectionVote,
+  dedupeVotesByPlayer,
+  buildVoteIdempotencyKey,
+} from '@/lib/sessionMutation.mjs';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
@@ -11,11 +17,15 @@ const COLLECTION = 'zitten_votes';
 const cache = new Map<string, { data: { red: number; blue: number; total: number }; ts: number }>();
 const CACHE_TTL = 1000;
 
+function sanitizePbFilterValue(val: unknown): string {
+  return String(val || '').replace(/["\\]/g, '');
+}
+
 export async function GET(req: Request) {
   try {
     const url = new URL(req.url);
-    const sessionId = url.searchParams.get('sessionId') || url.searchParams.get('session_id');
-    const fase = url.searchParams.get('fase');
+    const sessionId = sanitizePbFilterValue(url.searchParams.get('sessionId') || url.searchParams.get('session_id'));
+    const fase = sanitizePbFilterValue(url.searchParams.get('fase'));
 
     if (!sessionId || !fase) {
       return NextResponse.json({ error: 'Missing sessionId or fase' }, { status: 400 });
@@ -28,10 +38,11 @@ export async function GET(req: Request) {
     }
 
     const pb = await getServerPocketBase();
-    const records = await pb.collection(COLLECTION).getFullList({
+    const rawRecords = await pb.collection(COLLECTION).getFullList({
       filter: `session_id="${sessionId}" && fase="${fase}"`,
       $autoCancel: false,
     });
+    const records = dedupeVotesByPlayer(rawRecords, 'player_id');
 
     let red = 0;
     let blue = 0;
@@ -46,89 +57,120 @@ export async function GET(req: Request) {
     return NextResponse.json({ success: true, ...result });
   } catch (error) {
     console.error('[zitten-vote] GET error:', error);
-    return NextResponse.json({ success: false, red: 0, blue: 0, total: 0 });
+    return NextResponse.json({ success: false, red: 0, blue: 0, total: 0 }, { status: 500 });
   }
 }
 
 export async function POST(req: Request) {
   try {
-    const body = await req.json();
-    const { sessionId, playerId, playerName, teamNumber, choice, fase } = body;
+    const body = await req.json().catch(() => ({}));
+    const sessionId = sanitizePbFilterValue(body.sessionId);
+    const playerId = sanitizePbFilterValue(body.playerId);
+    const playerName = String(body.playerName || 'Speler');
+    const teamNumber = Number(body.teamNumber) || 0;
+    const choice = body.choice;
+    const fase = sanitizePbFilterValue(body.fase);
 
-    if (!sessionId || !playerId || !choice || !fase) {
-      return NextResponse.json({ error: 'Missing required fields' }, { status: 400 });
+    if (!sessionId || !playerId || (choice !== 'red' && choice !== 'blue') || !fase) {
+      return NextResponse.json({ success: false, error: 'Missing or invalid vote fields' }, { status: 400 });
     }
 
-    const pb = await getServerPocketBase();
+    const idempotencyKey =
+      typeof body.idempotencyKey === 'string' && body.idempotencyKey
+        ? body.idempotencyKey
+        : buildVoteIdempotencyKey(sessionId, fase, playerId);
 
-    // Check if player already voted in this session & fase
-    try {
-      const existing = await pb.collection(COLLECTION).getFirstListItem(
-        `session_id="${sessionId}" && player_id="${playerId}" && fase="${fase}"`,
-        { $autoCancel: false }
-      );
-      await pb.collection(COLLECTION).update(existing.id, {
+    return await withSessionMutation(`${sessionId}:zitten`, async () => {
+      const pb = await getServerPocketBase();
+
+      // Verify the session is still on this Zitten slide so late retries never write to an inactive slide
+      try {
+        const session = await pb.collection('ranking').getOne(sessionId, { $autoCancel: false });
+        if (session?.current_fase && session.current_fase !== fase) {
+          return NextResponse.json(
+            {
+              success: false,
+              closed: true,
+              staleRound: true,
+              error: 'Deze stelling is al gesloten.',
+            },
+            { status: 409 }
+          );
+        }
+      } catch {
+        // Proceed if session lookup isn't required in minimal unit mock
+      }
+
+      const { deduplicated } = await upsertCollectionVote(pb.collection(COLLECTION), {
+        filter: `session_id="${sessionId}" && player_id="${playerId}" && fase="${fase}"`,
+        createData: {
+          session_id: sessionId,
+          player_id: playerId,
+          player_name: playerName,
+          team_nr: teamNumber,
+          choice,
+          fase,
+        },
+        updateData: {
+          choice,
+          team_nr: teamNumber,
+          player_name: playerName,
+        },
+      });
+
+      cache.delete(`${sessionId}:${fase}`);
+
+      return NextResponse.json({
+        success: true,
+        deduplicated,
         choice,
-        team_nr: teamNumber,
-        player_name: playerName,
-      }, { $autoCancel: false });
-    } catch {
-      // First vote for this player on this fase
-      await pb.collection(COLLECTION).create({
-        session_id: sessionId,
-        player_id: playerId,
-        player_name: playerName,
-        team_nr: teamNumber,
-        choice,
-        fase,
-      }, { $autoCancel: false });
-    }
-
-    cache.delete(`${sessionId}:${fase}`);
-
-    return NextResponse.json({ success: true });
+        idempotencyKey,
+      });
+    });
   } catch (error) {
     console.error('[zitten-vote] POST error:', error);
-    return NextResponse.json({ error: 'Failed to record vote' }, { status: 500 });
+    return NextResponse.json({ success: false, error: 'Failed to record vote' }, { status: 500 });
   }
 }
 
 export async function DELETE(req: Request) {
   try {
     const url = new URL(req.url);
-    const sessionId = url.searchParams.get('sessionId') || url.searchParams.get('session_id');
-    const fase = url.searchParams.get('fase');
+    const sessionId = sanitizePbFilterValue(url.searchParams.get('sessionId') || url.searchParams.get('session_id'));
+    const fase = sanitizePbFilterValue(url.searchParams.get('fase'));
 
     if (!sessionId) {
-      return NextResponse.json({ error: 'Missing sessionId' }, { status: 400 });
+      return NextResponse.json({ success: false, error: 'Missing sessionId' }, { status: 400 });
     }
 
-    const pb = await getServerPocketBase();
-    let filter = `session_id="${sessionId}"`;
-    if (fase) {
-      filter += ` && fase="${fase}"`;
-    }
-
-    const records = await pb.collection(COLLECTION).getFullList({
-      filter,
-      $autoCancel: false,
-    });
-
-    for (const r of records) {
-      await pb.collection(COLLECTION).delete(r.id, { $autoCancel: false }).catch(() => {});
-    }
-
-    if (fase) {
-      cache.delete(`${sessionId}:${fase}`);
-    } else {
-      for (const k of cache.keys()) {
-        if (k.startsWith(sessionId)) cache.delete(k);
+    return await withSessionMutation(`${sessionId}:zitten`, async () => {
+      const pb = await getServerPocketBase();
+      let filter = `session_id="${sessionId}"`;
+      if (fase) {
+        filter += ` && fase="${fase}"`;
       }
-    }
 
-    return NextResponse.json({ success: true, deleted: records.length });
+      const records = await pb.collection(COLLECTION).getFullList({
+        filter,
+        $autoCancel: false,
+      });
+
+      for (const r of records) {
+        await pb.collection(COLLECTION).delete(r.id, { $autoCancel: false }).catch(() => {});
+      }
+
+      if (fase) {
+        cache.delete(`${sessionId}:${fase}`);
+      } else {
+        for (const k of cache.keys()) {
+          if (k.startsWith(sessionId)) cache.delete(k);
+        }
+      }
+
+      return NextResponse.json({ success: true, deleted: records.length });
+    });
   } catch (error) {
     console.error('[zitten-vote] DELETE error:', error);
-    return NextResponse.json({ error: 'Failed to delete' }, { status: 500 });
+    return NextResponse.json({ success: false, error: 'Failed to delete' }, { status: 500 });
   }
 }

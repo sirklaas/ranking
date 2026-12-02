@@ -1,6 +1,7 @@
 import { Top3State, Top3Phase, Top3Vote, Top3Result, Top3QuestionState } from './types';
 import { rankingService } from '@/lib/pocketbase';
 import { broadcastSessionPatch } from '@/lib/localDisplaySync';
+import { nextSessionCueVersion } from '@/lib/cueSync.mjs';
 
 const createEmptyQuestion = (questionIndex: number, phase: Top3Phase = 'voting'): Top3QuestionState => ({
   questionIndex,
@@ -15,12 +16,24 @@ export const getInitialState = (allPlayerNames: string[] = []): Top3State => ({
   allPlayerNames,
 });
 
-// Persist state to PocketBase
+// Persist state via server session-state route with monotonic cueVersion + 0ms local Display broadcast
 export const persistState = async (sessionId: string, state: Top3State): Promise<void> => {
-  broadcastSessionPatch(sessionId, { top3_state: JSON.stringify(state) });
-  await rankingService.updateSession(sessionId, {
-    top3_state: JSON.stringify(state),
+  const cueVersion = nextSessionCueVersion(sessionId);
+  const serialized = JSON.stringify(state);
+  broadcastSessionPatch(sessionId, { top3_state: serialized }, cueVersion);
+  const res = await fetch('/api/session-state', {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      id: sessionId,
+      cueVersion,
+      data: { top3_state: serialized },
+    }),
   });
+  if (!res.ok) {
+    // Fallback to direct PB if needed
+    await rankingService.updateSession(sessionId, { top3_state: serialized });
+  }
 };
 
 /**
@@ -96,7 +109,75 @@ export const startVoting = async (
   return newState;
 };
 
-// Player submits a vote
+export interface VoteAckResult<TState> {
+  ok: boolean;
+  state: TState;
+  closed?: boolean;
+  error?: string;
+}
+
+// Player submits a vote with explicit server acknowledgement
+export const submitVoteAck = async (
+  sessionId: string,
+  currentState: Top3State,
+  voterId: string,
+  voterName: string,
+  teamNumber: number,
+  chosenPlayerId: string,
+  chosenPlayerName: string,
+  faseKey?: string
+): Promise<VoteAckResult<Top3State>> => {
+  const roundScope = faseKey || currentState?.currentFase || `q${currentState?.currentQuestion?.questionIndex ?? 0}`;
+  const idempotencyKey = `${sessionId}::top3:${roundScope}::${voterId}`;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 8000);
+
+  try {
+    const res = await fetch('/api/top3-vote', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      signal: controller.signal,
+      body: JSON.stringify({
+        sessionId,
+        fase: faseKey || currentState?.currentFase || undefined,
+        questionIndex: currentState?.currentQuestion?.questionIndex,
+        voterId,
+        voterName,
+        teamNumber,
+        chosenPlayerId,
+        chosenPlayerName,
+        idempotencyKey,
+      }),
+    });
+
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || data?.success !== true || !data?.state) {
+      return {
+        ok: false,
+        state: (data?.state as Top3State) || currentState,
+        closed: Boolean(data?.closed),
+        error:
+          data?.error ||
+          (data?.closed
+            ? 'De stemronde is inmiddels gesloten.'
+            : 'Stem kon niet worden opgeslagen. Tik op Opnieuw versturen.'),
+      };
+    }
+
+    return { ok: true, state: data.state as Top3State };
+  } catch (err) {
+    console.error('[top3] Error submitting vote:', err);
+    return {
+      ok: false,
+      state: currentState,
+      error: 'Geen verbinding met de server. Tik op Opnieuw versturen.',
+    };
+  } finally {
+    clearTimeout(timer);
+  }
+};
+
+// Backwards-compatible wrapper
 export const submitVote = async (
   sessionId: string,
   currentState: Top3State,
@@ -106,31 +187,16 @@ export const submitVote = async (
   chosenPlayerId: string,
   chosenPlayerName: string
 ): Promise<Top3State> => {
-  try {
-    const res = await fetch('/api/top3-vote', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        sessionId,
-        voterId,
-        voterName,
-        teamNumber,
-        chosenPlayerId,
-        chosenPlayerName
-      })
-    });
-
-    if (!res.ok) {
-      console.warn('Failed to submit vote via queue API. Falling back to optimistic state.');
-      return currentState;
-    }
-
-    const data = await res.json();
-    return data.state;
-  } catch (err) {
-    console.error('Error submitting vote:', err);
-    return currentState;
-  }
+  const ack = await submitVoteAck(
+    sessionId,
+    currentState,
+    voterId,
+    voterName,
+    teamNumber,
+    chosenPlayerId,
+    chosenPlayerName
+  );
+  return ack.state;
 };
 
 // Compute top 3 results from votes

@@ -10,7 +10,7 @@ interface KrakendePlayerProps {
   playerId: string;
   playerName: string;
   teamNumber: number;
-  onSubmitChoice: (traitId: string) => void;
+  onSubmitChoice: (traitId: string) => Promise<{ ok: boolean; error?: string }> | boolean | void;
 }
 
 export default function KrakendePlayer({
@@ -38,6 +38,8 @@ export default function KrakendePlayer({
 
   const [selected, setSelected] = useState<string | null>(myChoice || null);
   const [submitted, setSubmitted] = useState(!!myChoice);
+  const [submitStatus, setSubmitStatus] = useState<'idle' | 'sending' | 'saved' | 'failed'>(myChoice ? 'saved' : 'idle');
+  const [submitError, setSubmitError] = useState<string | null>(null);
   const [showConfirmation, setShowConfirmation] = useState(false);
   const [showReveal, setShowReveal] = useState(false);
 
@@ -59,8 +61,8 @@ export default function KrakendePlayer({
   }, []);
 
   // Persistence keys
-  const LS_POS = `krakende_${playerId}_pos`;
-  const LS_NEG = `krakende_${playerId}_neg`;
+  const LS_POS = `krakende_${sessionId}_${playerId}_pos`;
+  const LS_NEG = `krakende_${sessionId}_${playerId}_neg`;
 
   // Restore from localStorage if session is missing the choice
   const [localPos, setLocalPos] = useState<string | null>(null);
@@ -81,34 +83,61 @@ export default function KrakendePlayer({
     const finalChoice = resChoice || (isPositive || state.phase === 'positive-results' ? localStorage.getItem(LS_POS) : localStorage.getItem(LS_NEG));
     setSelected(finalChoice || null);
     setSubmitted(!!finalChoice);
-  }, [state.phase, mySub?.positiveTrait, mySub?.negativeTrait, isPositive]);
+    setSubmitStatus(finalChoice ? 'saved' : 'idle');
+    setSubmitError(null);
+  }, [state.phase, mySub?.positiveTrait, mySub?.negativeTrait, isPositive, LS_POS, LS_NEG]);
 
   // Only reset popup/reveal visibility when the actual phase changes
   useEffect(() => {
     setShowConfirmation(false);
     setShowReveal(false);
+    setSubmitError(null);
   }, [state.phase]);
 
   const handleSelect = (traitId: string) => {
-    if (submitted) return;
+    if (submitted || submitStatus === 'sending') return;
     setSelected(traitId);
+    setSubmitError(null);
+    if (submitStatus === 'failed') setSubmitStatus('idle');
   };
 
-  const handleConfirm = () => {
-    if (!selected || submitted) return;
-    onSubmitChoice(selected);
+  const handleConfirm = async () => {
+    if (!selected || submitted || submitStatus === 'sending') return;
+    setSubmitStatus('sending');
+    setSubmitError(null);
 
-    // Save locally AND update React state so effectiveChoice works in results phase
-    if (isPositive) {
-      localStorage.setItem(LS_POS, selected);
-      setLocalPos(selected);
-    } else if (isNegative) {
-      localStorage.setItem(LS_NEG, selected);
-      setLocalNeg(selected);
+    try {
+      const outcome = await onSubmitChoice(selected);
+      const isOk =
+        outcome === undefined ||
+        outcome === true ||
+        (typeof outcome === 'object' && outcome !== null && outcome.ok === true);
+
+      if (!isOk) {
+        setSubmitStatus('failed');
+        setSubmitError(
+          (typeof outcome === 'object' && outcome?.error) ||
+            'Keuze kon niet worden opgeslagen. Controleer je verbinding en probeer opnieuw.'
+        );
+        return;
+      }
+
+      // Persist local receipt ONLY after verified server acknowledgement
+      if (isPositive) {
+        localStorage.setItem(LS_POS, selected);
+        setLocalPos(selected);
+      } else if (isNegative) {
+        localStorage.setItem(LS_NEG, selected);
+        setLocalNeg(selected);
+      }
+
+      setSubmitStatus('saved');
+      setSubmitted(true);
+      setShowConfirmation(true);
+    } catch {
+      setSubmitStatus('failed');
+      setSubmitError('Verbinding mislukt. Tik op Opnieuw versturen.');
     }
-
-    setSubmitted(true);
-    setShowConfirmation(true);
   };
 
   // Clear localStorage when game is reset:
@@ -180,12 +209,6 @@ export default function KrakendePlayer({
           }}
           onClick={() => setShowReveal(false)}
         >
-          {/* Ensure Google Font Barlow Semi Condensed is explicitly loaded with bold & black weights */}
-          <link
-            rel="stylesheet"
-            href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@400;600;700;800;900&display=swap"
-          />
-
           {/* 
             Two states:
             1. Portrait: rotated 90 degrees (width: 85vh, height: 85vw).
@@ -302,6 +325,7 @@ export default function KrakendePlayer({
       >
         <button
           onClick={() => setShowReveal(true)}
+          data-jef-action="trait-reveal"
           disabled={!readyForReveal}
           className={`w-full py-10 px-6 rounded-3xl text-4xl font-black shadow-2xl transition-transform border-4 border-white ${readyForReveal ? 'active:scale-95 animate-pulse' : 'opacity-40 grayscale cursor-not-allowed'}`}
           style={{
@@ -401,6 +425,7 @@ export default function KrakendePlayer({
           return (
             <button
               key={trait.id}
+              data-jef-trait={trait.id}
               onClick={() => handleSelect(trait.id)}
               disabled={submitted}
               className="rounded-xl px-2.5 py-3 text-center transition-all active:scale-95 shadow-md border-2 overflow-hidden flex items-center justify-center"
@@ -451,24 +476,50 @@ export default function KrakendePlayer({
             }`}
           >
             <div className="w-full max-w-sm p-6 rounded-3xl bg-gradient-to-b from-[#14236e] to-[#0A1752] border-2 border-white/70 shadow-[0_12px_45px_rgba(0,0,0,0.85)] text-center flex flex-col items-center gap-3">
-              <span className="text-4xl animate-bounce">👉</span>
+              <span className="text-4xl animate-bounce">{submitStatus === 'failed' ? '⚠️' : '👉'}</span>
               <button
-                onClick={handleConfirm}
-                className="w-full py-4 px-4 rounded-2xl text-xl font-bold transition-all active:scale-95 bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-400 hover:to-amber-400 text-white border-2 border-white shadow-[0_0_25px_rgba(var(--show-highlight-rgb),0.7)]"
+                onClick={() => void handleConfirm()}
+                disabled={submitStatus === 'sending'}
+                data-jef-action={submitStatus === 'failed' ? 'vote-retry' : 'trait-confirm'}
+                className="w-full py-4 px-4 rounded-2xl text-xl font-bold transition-all active:scale-95 disabled:opacity-60 bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-400 hover:to-amber-400 text-white border-2 border-white shadow-[0_0_25px_rgba(var(--show-highlight-rgb),0.7)]"
                 style={{
                   fontFamily: '"Barlow Semi Condensed", sans-serif',
                 }}
               >
-                <span className="text-sm font-normal text-white/90 block mb-1">Ben je echt:</span>
-                <span className="underline block text-2xl font-black">
-                  {selected ? getTraitLabel(traits.find((t) => t.id === selected)!, 'nl') : ''}
-                </span>
+                {submitStatus === 'sending' ? (
+                  <span className="block text-xl font-extrabold">Bezig met opslaan…</span>
+                ) : submitStatus === 'failed' ? (
+                  <>
+                    <span className="text-sm font-normal text-white/90 block mb-1">↻ Opnieuw versturen:</span>
+                    <span className="underline block text-2xl font-black">
+                      {selected ? getTraitLabel(traits.find((t) => t.id === selected)!, 'nl') : ''}
+                    </span>
+                  </>
+                ) : (
+                  <>
+                    <span className="text-sm font-normal text-white/90 block mb-1">Ben je echt:</span>
+                    <span className="underline block text-2xl font-black">
+                      {selected ? getTraitLabel(traits.find((t) => t.id === selected)!, 'nl') : ''}
+                    </span>
+                  </>
+                )}
               </button>
-              <div className="text-white/80 text-xs font-medium">
-                Tik op de oranje knop om te bevestigen
-              </div>
+              {submitError ? (
+                <div className="text-red-300 text-xs font-semibold">{submitError}</div>
+              ) : (
+                <div className="text-white/80 text-xs font-medium">
+                  {submitStatus === 'sending'
+                    ? 'Even geduld…'
+                    : 'Tik op de oranje knop om te bevestigen'}
+                </div>
+              )}
               <button
-                onClick={() => setSelected(null)}
+                onClick={() => {
+                  if (submitStatus === 'sending') return;
+                  setSelected(null);
+                  setSubmitError(null);
+                  setSubmitStatus('idle');
+                }}
                 className="text-white/60 hover:text-white text-xs underline mt-1"
               >
                 ✕ Kies een andere eigenschap

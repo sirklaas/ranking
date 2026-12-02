@@ -1,497 +1,399 @@
 "use client";
-import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
-import type { FaseCommonProps } from '@/types/fases';
-import { getEndgameCards, getFinaleTrailerUrl, EndgameState, DEFAULT_ENDGAME_STATE, EndgameCard } from './endgameData';
 
-const STORAGE_KEY = 'ranking_endgame_state';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import type { FaseCommonProps } from "@/types/fases";
+import { getEndgameCards, getFinaleTrailerUrl } from "./endgameData";
+import {
+  preloadEndgameSfx,
+  playEndgameRevealSuite,
+  playEndgameSfx,
+} from "@/components/endgame/sfx";
+import {
+  broadcastEndgameState,
+  TEAM_BADGE_COLORS,
+} from "@/components/endgame/localEndgameSync";
+import { resolveDisplayMedia, useDisplayMediaOrigin } from "@/lib/displayMedia";
+import type { EndgameSessionState, EndgameStage } from "@/lib/endgameSession";
 
-const PresenterView: React.FC<FaseCommonProps> = ({
-  sessionId,
-  moduleStateJson,
-  onModuleStateJson,
-  showId,
-}) => {
-  const ENDGAME_CARDS = getEndgameCards(showId);
-  const SHOW_TRAILER_URL = getFinaleTrailerUrl(showId);
-  // Parse state from props or fallback to default
-  const parsedState = useMemo<EndgameState>(() => {
-    if (!moduleStateJson) return DEFAULT_ENDGAME_STATE;
-    try {
-      const parsed = typeof moduleStateJson === 'string' ? JSON.parse(moduleStateJson) : moduleStateJson;
-      return {
-        selectedCard: parsed?.selectedCard || null,
-        playbackState: parsed?.playbackState || (parsed?.usedCards?.length > 0 ? 'grid' : 'trailer'),
-        usedCards: Array.isArray(parsed?.usedCards) ? parsed.usedCards : [],
-        teamSelections: parsed?.teamSelections || {},
-        revealedCards: Array.isArray(parsed?.revealedCards) ? parsed.revealedCards : []
-      };
-    } catch {
-      return DEFAULT_ENDGAME_STATE;
-    }
-  }, [moduleStateJson]);
+const PresenterView: React.FC<FaseCommonProps> = ({ sessionId, showId }) => {
+  const mediaOrigin = useDisplayMediaOrigin();
+  const cards = useMemo(() => getEndgameCards(showId), [showId]);
+  const trailerUrl = useMemo(
+    () => resolveDisplayMedia(getFinaleTrailerUrl(showId), mediaOrigin),
+    [showId, mediaOrigin]
+  );
 
-  const [state, setState] = useState<EndgameState>(parsedState);
-  const audioPlayerRef = useRef<HTMLAudioElement | null>(null);
-  const endTitleAudioRef = useRef<HTMLAudioElement | null>(null);
+  const [stage, setStage] = useState<EndgameStage>("trailer");
+  const [activeCardId, setActiveCardId] = useState<string>("");
+  const [activeTeamNumber, setActiveTeamNumber] = useState<number>(0);
+  const [assignments, setAssignments] = useState<Record<number, string>>({});
+  const [usedCards, setUsedCards] = useState<string[]>([]);
+  const [muntenEnabled, setMuntenEnabled] = useState<boolean>(false);
+  const [scores, setScores] = useState<Record<number, number>>({});
+  const [nrTeams, setNrTeams] = useState<number>(4);
+  const [busy, setBusy] = useState<boolean>(false);
+
   const trailerAudioRef = useRef<HTMLAudioElement | null>(null);
+  const stopRevealSfxRef = useRef<(() => void) | null>(null);
+  const stopLawineboysRef = useRef<(() => void) | null>(null);
 
-  // Sync incoming props to local state
   useEffect(() => {
-    setState(parsedState);
-  }, [parsedState]);
+    void preloadEndgameSfx();
+    return () => {
+      stopRevealSfxRef.current?.();
+      stopLawineboysRef.current?.();
+    };
+  }, []);
 
-  // Ensure trailer audio plays on MacBook when in trailer state
+  const applyAndBroadcast = useCallback(
+    (d: Partial<EndgameSessionState> & { nrTeams?: number }, broadcast = false) => {
+      if (d.stage) setStage(d.stage);
+      if (d.activeCardId !== undefined) setActiveCardId(d.activeCardId);
+      if (d.activeTeamNumber !== undefined) setActiveTeamNumber(d.activeTeamNumber);
+      if (d.assignments) setAssignments(d.assignments);
+      if (Array.isArray(d.usedCards)) setUsedCards(d.usedCards);
+      if (typeof d.muntenEnabled === "boolean") setMuntenEnabled(d.muntenEnabled);
+      if (d.scores) setScores(d.scores);
+      if (typeof d.nrTeams === "number" && d.nrTeams > 0) setNrTeams(d.nrTeams);
+      if (broadcast && sessionId && d.stage) {
+        broadcastEndgameState(sessionId, d as EndgameSessionState);
+      }
+    },
+    [sessionId]
+  );
+
+  const loadEndgame = useCallback(() => {
+    if (!sessionId) return;
+    fetch(`/api/endgame?sessionId=${encodeURIComponent(sessionId)}`, { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (d) applyAndBroadcast(d, false);
+      })
+      .catch(() => {});
+  }, [sessionId, applyAndBroadcast]);
+
+  useEffect(() => {
+    loadEndgame();
+  }, [loadEndgame]);
+
+  // Play trailer audio on Presenter MacBook when in trailer stage
   useEffect(() => {
     const ta = trailerAudioRef.current;
     if (!ta) return;
-    if (state.playbackState === 'trailer') {
+    if (stage === "trailer") {
       ta.currentTime = 0;
       ta.volume = 1;
       ta.muted = false;
-      ta.play().catch(e => console.log('Trailer audio autoplay blocked on presenter:', e));
+      ta.play().catch(() => {});
     } else {
       ta.pause();
     }
-  }, [state.playbackState]);
+  }, [stage]);
 
-  // Ensure Lawineboys audio only plays when in endtitle state
+  // Play WebAudio SFX on Presenter MacBook (shatter on 'revealed', Lawineboys on 'finale')
+  const prevStageRef = useRef<EndgameStage>(stage);
   useEffect(() => {
-    if (state.playbackState !== 'endtitle' && endTitleAudioRef.current && !endTitleAudioRef.current.paused) {
-      endTitleAudioRef.current.pause();
-      endTitleAudioRef.current.currentTime = 0;
-    }
-  }, [state.playbackState]);
+    const prev = prevStageRef.current;
+    prevStageRef.current = stage;
+    if (prev === stage) return;
 
-  // Sync to backend and local storage
-  const syncState = useCallback(async (newState: EndgameState) => {
-    const stateWithTs = { ...newState, timestamp: Date.now() };
-    setState(stateWithTs);
-
-    // Fast 0ms localStorage sync for presenter/display on same machine
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(stateWithTs));
-    } catch {
-      // Ignore localStorage errors
+    if (stage === "revealed") {
+      stopRevealSfxRef.current?.();
+      stopRevealSfxRef.current = playEndgameRevealSuite();
+    } else if (stage !== "calculated") {
+      stopRevealSfxRef.current?.();
+      stopRevealSfxRef.current = null;
     }
 
-    // Pass to parent
-    if (onModuleStateJson) {
-      onModuleStateJson(JSON.stringify(stateWithTs));
+    if (stage === "finale") {
+      stopLawineboysRef.current?.();
+      stopLawineboysRef.current = playEndgameSfx("lawineboys", 0.95, 0, 0);
+    } else {
+      stopLawineboysRef.current?.();
+      stopLawineboysRef.current = null;
     }
+  }, [stage]);
 
-    // Persist to PocketBase
-    const targetId = sessionId || 'latest';
-    try {
-      await fetch('/api/session-state', {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          id: targetId,
-          data: { endgame_state: stateWithTs }
-        })
-      });
-    } catch (err) {
-      console.error('[Endgame Presenter] Error saving state:', err);
-    }
-  }, [sessionId, onModuleStateJson]);
-
-  // Listen to localStorage changes for instant dual-window updates
-  useEffect(() => {
-    const handleStorage = (e: StorageEvent) => {
-      if (e.key === STORAGE_KEY && e.newValue) {
-        try {
-          const fresh = JSON.parse(e.newValue);
-          setState(fresh);
-        } catch {
-          // ignore
+  const postEndgameAction = useCallback(
+    async (payload: Record<string, unknown>) => {
+      if (!sessionId || busy) return;
+      setBusy(true);
+      try {
+        const res = await fetch("/api/endgame", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ sessionId, showVariant: showId, ...payload }),
+        });
+        if (res.ok) {
+          const d = await res.json();
+          applyAndBroadcast(d, true);
         }
+      } finally {
+        setBusy(false);
       }
-    };
-    window.addEventListener('storage', handleStorage);
-    return () => window.removeEventListener('storage', handleStorage);
-  }, []);
+    },
+    [sessionId, showId, busy, applyAndBroadcast]
+  );
 
-  const isCardUsed = useCallback((id: string) => {
-    return state.usedCards.includes(id);
-  }, [state.usedCards]);
-
-  const handleCardClick = (card: EndgameCard) => {
-    if (state.playbackState !== 'grid') return;
-    if (isCardUsed(card.id)) return;
-
-    // Select card and pause - displays the unrevealed card large on screen; reveals ONLY on ->
-    const next: EndgameState = {
-      ...state,
-      selectedCard: card.id,
-      playbackState: 'paused'
-    };
-    syncState(next);
-  };
-
-  const handlePlayVideo = useCallback(() => {
-    if (state.playbackState === 'paused' && state.selectedCard) {
-      const card = ENDGAME_CARDS.find(c => c.id === state.selectedCard);
-      const next: EndgameState = {
-        ...state,
-        playbackState: 'playing'
-      };
-      syncState(next);
-
-      // Play audio on presenter screen
-      if (card && audioPlayerRef.current) {
-        audioPlayerRef.current.src = '/endgame/endcard_audio.mp3';
-        audioPlayerRef.current.currentTime = 0;
-        audioPlayerRef.current.play().catch(e => console.log('Audio autoplay prevented on presenter:', e));
-      }
-    }
-  }, [state, syncState]);
-
-  const handleReturnToGrid = useCallback(() => {
-    if (audioPlayerRef.current) {
-      audioPlayerRef.current.pause();
-      audioPlayerRef.current.currentTime = 0;
-    }
-    if (endTitleAudioRef.current) {
-      endTitleAudioRef.current.pause();
-      endTitleAudioRef.current.currentTime = 0;
-    }
-    if (trailerAudioRef.current) {
-      trailerAudioRef.current.pause();
-      trailerAudioRef.current.currentTime = 0;
-    }
-    const newUsed = state.selectedCard && !state.usedCards.includes(state.selectedCard)
-      ? [...state.usedCards, state.selectedCard]
-      : state.usedCards;
-
-    const revealedCards = state.revealedCards ?? [];
-    const newRevealed = state.selectedCard && !revealedCards.includes(state.selectedCard)
-      ? [...revealedCards, state.selectedCard]
-      : revealedCards;
-
-    const next: EndgameState = {
-      ...state,
-      selectedCard: null,
-      playbackState: 'grid',
-      usedCards: newUsed,
-      revealedCards: newRevealed
-    };
-    syncState(next);
-  }, [state, syncState]);
-
-  const handleReplayTrailer = () => {
-    if (audioPlayerRef.current) {
-      audioPlayerRef.current.pause();
-      audioPlayerRef.current.currentTime = 0;
-    }
-    if (endTitleAudioRef.current) {
-      endTitleAudioRef.current.pause();
-      endTitleAudioRef.current.currentTime = 0;
-    }
-    const next: EndgameState = {
-      ...state,
-      selectedCard: null,
-      playbackState: 'trailer'
-    };
-    syncState(next);
-  };
-
-  const handleShowEndTitle = () => {
-    if (audioPlayerRef.current) {
-      audioPlayerRef.current.pause();
-    }
-    if (trailerAudioRef.current) {
-      trailerAudioRef.current.pause();
-    }
-    if (endTitleAudioRef.current) {
-      endTitleAudioRef.current.currentTime = 0;
-      endTitleAudioRef.current.play().catch(e => console.log('End title audio autoplay blocked:', e));
-    }
-    const next: EndgameState = {
-      ...state,
-      selectedCard: null,
-      playbackState: 'endtitle'
-    };
-    syncState(next);
-  };
+  const advance = useCallback(() => postEndgameAction({ action: "advance" }), [postEndgameAction]);
+  const triggerFinale = useCallback(() => postEndgameAction({ action: "finale" }), [postEndgameAction]);
+  const replayTrailer = useCallback(() => postEndgameAction({ action: "trailer" }), [postEndgameAction]);
 
   const handleReset = useCallback(() => {
-    if (window.confirm('Alle kaarten resetten? Dit wist alle gespeelde kaarten en keuzes.')) {
-      if (audioPlayerRef.current) {
-        audioPlayerRef.current.pause();
-        audioPlayerRef.current.currentTime = 0;
-      }
-      if (endTitleAudioRef.current) {
-        endTitleAudioRef.current.pause();
-        endTitleAudioRef.current.currentTime = 0;
-      }
-      if (trailerAudioRef.current) {
-        trailerAudioRef.current.pause();
-        trailerAudioRef.current.currentTime = 0;
-      }
-      syncState({
-        selectedCard: null,
-        playbackState: 'grid',
-        usedCards: [],
-        teamSelections: {},
-        revealedCards: []
-      });
+    if (window.confirm("Alle Finale-kaarten resetten? Dit wist alle gespeelde kaarten en keuzes.")) {
+      void postEndgameAction({ action: "reset" });
     }
-  }, [syncState]);
+  }, [postEndgameAction]);
 
-  // Keyboard navigation
+  const handleToggleMunten = () => {
+    const nextEnabled = !muntenEnabled;
+    const defaultScores: Record<number, number> = { ...scores };
+    for (let t = 1; t <= nrTeams; t++) {
+      if (defaultScores[t] === undefined) defaultScores[t] = 10;
+    }
+    void postEndgameAction({
+      action: "set_munten",
+      muntenEnabled: nextEnabled,
+      scores: defaultScores,
+    });
+  };
+
+  const handleMuntenInput = (teamNum: number, val: string) => {
+    const parsed = Math.max(0, parseInt(val || "0", 10) || 0);
+    const nextScores = { ...scores, [teamNum]: parsed };
+    setScores(nextScores);
+    void postEndgameAction({
+      action: "set_munten",
+      muntenEnabled: true,
+      scores: nextScores,
+    });
+  };
+
+  // Keyboard shortcuts matching /pub + RankingNW Flic button ('ArrowRight', '1', ' ', 'E', 'R')
   useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'ArrowRight' || e.key === '1') {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement) {
+        return;
+      }
+      if (e.key === "e" || e.key === "E") {
         e.preventDefault();
-        if (state.playbackState === 'trailer') {
-          handleReturnToGrid();
-        } else if (state.playbackState === 'paused') {
-          handlePlayVideo();
-        } else if (state.playbackState === 'playing' || state.playbackState === 'finished' || state.selectedCard) {
-          handleReturnToGrid();
-        }
-      } else if (e.key === 'r' || e.key === 'R') {
+        e.stopImmediatePropagation();
+        void triggerFinale();
+        return;
+      }
+      if (e.key === "r" || e.key === "R") {
         e.preventDefault();
+        e.stopImmediatePropagation();
         handleReset();
-      } else if (e.key === 'e' || e.key === 'E') {
-        e.preventDefault();
-        if (state.playbackState === 'endtitle') {
-          handleReturnToGrid();
-        } else {
-          handleShowEndTitle();
+        return;
+      }
+      if (e.key === "ArrowRight" || e.key === "]" || e.key === "PageDown" || e.key === " " || e.key === "1") {
+        if (
+          stage === "trailer" ||
+          stage === "card_selected" ||
+          stage === "team_assigned" ||
+          stage === "revealed" ||
+          stage === "calculated"
+        ) {
+          e.preventDefault();
+          e.stopImmediatePropagation();
+          void advance();
         }
       }
     };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [state.playbackState, state.selectedCard, handlePlayVideo, handleReturnToGrid, handleReset, handleShowEndTitle]);
+    window.addEventListener("keydown", onKeyDown, true);
+    return () => window.removeEventListener("keydown", onKeyDown, true);
+  }, [stage, advance, triggerFinale, handleReset]);
 
-  // Which teams picked which card?
-  const getTeamsForCard = (cardId: string): string[] => {
-    const teams: string[] = [];
-    Object.entries(state.teamSelections || {}).forEach(([teamNum, chosenId]) => {
-      if (chosenId === cardId) {
-        teams.push(`Team ${teamNum}`);
-      }
-    });
-    return teams;
-  };
+  const advanceLabel =
+    stage === "trailer"
+      ? "→ Naar Kaarten"
+      : stage === "card_selected" || stage === "team_assigned"
+      ? "→ Onthul Uitkomst"
+      : stage === "revealed"
+      ? muntenEnabled && activeTeamNumber > 0
+        ? "→ Bereken Munten"
+        : "→ Volgende Kaart"
+      : stage === "calculated"
+      ? "→ Volgende Kaart"
+      : null;
 
-  const selectedCardObj = ENDGAME_CARDS.find(c => c.id === state.selectedCard);
+  const teamNumbers = Array.from({ length: nrTeams }, (_, i) => i + 1);
 
   return (
     <div
-      className="w-full h-full flex flex-col select-none overflow-hidden p-2.5 md:p-3"
-      style={{
-        fontFamily: 'Barlow Semi Condensed, sans-serif',
-        background: 'linear-gradient(135deg, #0a0a0f 0%, #1a1a2e 100%)',
-        color: '#ffffff'
-      }}
+      className="w-full h-full flex flex-col select-none overflow-hidden p-3 gap-2.5 bg-[#0b132e] text-white"
+      style={{ fontFamily: '"Barlow Semi Condensed", sans-serif' }}
     >
-      {/* Hidden audio players */}
-      <audio ref={audioPlayerRef} />
-      <audio ref={endTitleAudioRef} src="/endgame/Lawineboys.m4a" />
-      <audio ref={trailerAudioRef} src={SHOW_TRAILER_URL} />
+      <audio ref={trailerAudioRef} src={trailerUrl} preload="auto" />
 
-      {/* Header - Slim single line to preserve vertical space */}
-      <div className="flex items-center justify-between gap-3 mb-2 pb-1.5 border-b border-white/10 flex-shrink-0">
-        <div className="flex items-center gap-2.5">
-          <span className="text-[10px] uppercase tracking-widest text-orange-400 font-bold bg-orange-950/60 px-2 py-0.5 rounded border border-orange-500/30">Finale 20/01</span>
-          <h1 className="text-base md:text-lg font-normal text-white tracking-wide">
-            De Finale · Kaartenkeuze
-          </h1>
+      {/* Top instruction & action bar */}
+      <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-white/15 shrink-0">
+        <div className="text-sm md:text-base font-bold uppercase tracking-wider text-[#ffd76a]">
+          {stage === "trailer" && "🎬 Finale Trailer speelt — Druk op → voor het 8-kaarten overzicht"}
+          {stage === "idle" && "1. Klik op de kaart die de teamleider kiest"}
+          {stage === "card_selected" && "2. Klik welk team deze kaart krijgt (of druk direct op →)"}
+          {stage === "team_assigned" && `3. Gekozen voor Team ${activeTeamNumber} — Druk op → om te onthullen!`}
+          {stage === "revealed" && "4. Uitkomst zichtbaar op Display — Druk op → voor vervolg"}
+          {stage === "calculated" && "5. Munten bijgewerkt — Druk op → voor volgende kaart"}
+          {stage === "finale" && "★ Eindkaart actief (Review QR op scherm + Review & Foto-app op telefoons)"}
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          {advanceLabel && (
+            <button
+              type="button"
+              onClick={() => void advance()}
+              disabled={busy}
+              className="px-4 py-1.5 rounded-lg bg-gradient-to-b from-[#ffd76a] to-[#f2b84b] text-[#070f29] text-xs md:text-sm font-black shadow cursor-pointer active:scale-95"
+            >
+              {advanceLabel}
+            </button>
+          )}
           <button
-            onClick={handleReplayTrailer}
-            className={`px-3 py-1 rounded-lg text-xs font-semibold transition-all border cursor-pointer ${
-              state.playbackState === 'trailer'
-                ? 'bg-orange-600 text-white border-orange-400 shadow-md shadow-orange-500/40'
-                : 'bg-orange-950/60 text-orange-200 border-orange-600/40 hover:bg-orange-800/80 hover:text-white'
+            type="button"
+            onClick={() => void replayTrailer()}
+            disabled={busy}
+            className={`px-3 py-1.5 rounded-lg border text-xs font-bold cursor-pointer ${
+              stage === "trailer"
+                ? "bg-orange-600 border-orange-300 text-white"
+                : "bg-[#16296a] border-white/25 text-white/90 hover:bg-[#1f3685]"
             }`}
-            title="Herstart de finale trailer"
           >
             🎬 Trailer
           </button>
-
           <button
-            onClick={state.playbackState === 'endtitle' ? handleReturnToGrid : handleShowEndTitle}
-            className={`px-3 py-1 rounded-lg text-xs font-semibold transition-all border cursor-pointer ${
-              state.playbackState === 'endtitle'
-                ? 'bg-emerald-600 text-white border-emerald-400 shadow-md shadow-emerald-500/40'
-                : 'bg-purple-950/60 text-purple-200 border-purple-600/40 hover:bg-purple-800/80 hover:text-white'
+            type="button"
+            onClick={handleToggleMunten}
+            disabled={busy}
+            className={`px-3 py-1.5 rounded-lg border text-xs font-bold cursor-pointer ${
+              muntenEnabled
+                ? "bg-emerald-600 border-emerald-300 text-white"
+                : "bg-[#16296a] border-white/25 text-white/80 hover:bg-[#1f3685]"
+            }`}
+            title="Toon optionele live munten-balk onderaan het grote scherm"
+          >
+            🪙 Munten: {muntenEnabled ? "AAN" : "FYSIEK"}
+          </button>
+          <button
+            type="button"
+            onClick={() => void triggerFinale()}
+            disabled={busy}
+            className={`px-3 py-1.5 rounded-lg border text-xs font-bold cursor-pointer ${
+              stage === "finale"
+                ? "bg-[#ffd76a] border-white text-[#070f29]"
+                : "bg-purple-900/70 border-purple-400/60 text-purple-100 hover:bg-purple-800"
             }`}
           >
-            {state.playbackState === 'endtitle' ? '⏹ Terug naar Grid (e)' : '🎬 Show End Card (e)'}
+            {stage === "finale" ? "⏹ Sluit Eindkaart (E)" : "★ Eindkaart (E)"}
           </button>
-
           <button
+            type="button"
             onClick={handleReset}
-            className="px-2.5 py-1 rounded-lg text-xs font-semibold bg-red-950/50 hover:bg-red-800 text-red-200 border border-red-700/40 transition-all flex items-center gap-1 cursor-pointer"
-            title="Reset alle kaarten"
+            disabled={busy}
+            className="px-2.5 py-1.5 rounded-lg bg-red-950/70 hover:bg-red-800 border border-red-500/40 text-xs text-red-100 font-bold cursor-pointer"
           >
-            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-              <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
-              <path d="M3 3v5h5" />
-            </svg>
-            Reset
+            Reset (R)
           </button>
         </div>
       </div>
 
-      {/* Trailer Active Banner - Slim */}
-      {state.playbackState === 'trailer' && (
-        <div className="mb-2 py-1.5 px-3 rounded-lg bg-orange-950/80 border border-orange-500/50 flex items-center justify-between gap-2 shadow-md flex-shrink-0">
-          <div className="flex items-center gap-2">
-            <span className="text-base animate-pulse">🎬</span>
-            <div>
-              <div className="text-white font-bold text-xs uppercase tracking-wider">Trailer Actief op Scherm</div>
-              <div className="text-orange-300 text-[11px]">Trailer speelt af op beamer en speakers</div>
-            </div>
-          </div>
-          <button
-            onClick={handleReturnToGrid}
-            className="px-3.5 py-1 rounded-lg bg-gradient-to-r from-orange-600 to-amber-600 hover:from-orange-500 hover:to-amber-500 text-white font-bold text-xs uppercase tracking-wider shadow flex items-center gap-1.5 cursor-pointer"
-          >
-            <span>⏭</span> Naar Kaarten Grid (→)
-          </button>
-        </div>
-      )}
-
-      {/* End Card Active Banner - Slim */}
-      {state.playbackState === 'endtitle' && (
-        <div className="mb-2 py-1.5 px-3 rounded-lg bg-purple-950/80 border border-purple-500/50 flex items-center justify-between gap-2 shadow-md flex-shrink-0">
-          <div className="flex items-center gap-2">
-            <span className="text-base">🎉</span>
-            <div>
-              <div className="text-white font-bold text-xs uppercase tracking-wider">End Card Actief op Scherm</div>
-              <div className="text-purple-300 text-[11px]">Review QR Code &amp; Lawineboys actief</div>
-            </div>
-          </div>
-          <button
-            onClick={handleReturnToGrid}
-            className="px-3 py-1 bg-purple-600 hover:bg-purple-500 text-white font-bold text-xs uppercase tracking-wider rounded-lg transition-all cursor-pointer"
-          >
-            Terug naar Kaarten
-          </button>
-        </div>
-      )}
-
-      {/* Control Banner when a card is active - Slim */}
-      {selectedCardObj && (
-        <div className="mb-2 py-1.5 px-3 rounded-lg bg-orange-950/70 border border-orange-500/50 flex items-center justify-between gap-2 shadow-md flex-shrink-0">
-          <div className="flex items-center gap-2.5 min-w-0">
-            <img src={selectedCardObj.image} alt={selectedCardObj.name} className="w-9 h-9 rounded object-cover border border-orange-400 flex-shrink-0" />
-            <div className="min-w-0">
-              <div className="text-[10px] text-orange-400 font-semibold uppercase tracking-wider">Actieve Kaart</div>
-              <div className="text-sm font-bold text-white flex items-center gap-2 truncate">
-                <span>{selectedCardObj.name}</span>
-                <span className="text-orange-300 font-normal text-xs bg-orange-950/80 px-2 py-0.5 rounded border border-orange-600/40 truncate">
-                  {selectedCardObj.line1} {selectedCardObj.line2.replace(/<[^>]+>/g, '')}
-                </span>
-              </div>
-            </div>
-            {getTeamsForCard(selectedCardObj.id).length > 0 && (
-              <span className="px-2 py-0.5 rounded-full bg-yellow-500/20 text-yellow-300 border border-yellow-400/40 text-[10px] font-bold flex-shrink-0">
-                👑 Team: {getTeamsForCard(selectedCardObj.id).join(', ')}
-              </span>
-            )}
-          </div>
-
-          <div className="flex items-center gap-2 flex-shrink-0">
-            {state.playbackState === 'paused' && (
-              <button
-                onClick={handlePlayVideo}
-                className="px-4 py-1.5 rounded-lg bg-gradient-to-r from-orange-600 to-amber-600 hover:from-orange-500 hover:to-amber-500 text-white font-bold text-xs shadow-md shadow-orange-900/50 flex items-center gap-1.5 transition-all hover:scale-105 active:scale-95 cursor-pointer"
-              >
-                <span>✨</span> Start Reveal (→)
-              </button>
-            )}
-
-            {(state.playbackState === 'playing' || state.playbackState === 'finished') && (
-              <button
-                onClick={handleReturnToGrid}
-                className="px-4 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-white font-bold text-xs border border-zinc-600 shadow flex items-center gap-1.5 transition-all hover:scale-105 active:scale-95 cursor-pointer"
-              >
-                <span>⏹</span> Terug naar Grid (→)
-              </button>
-            )}
-          </div>
-        </div>
-      )}
-
-      {/* 8 Cards Grid - Fits 100% on MacBook Screen Without Scrolling */}
-      <div className="flex-1 min-h-0 grid grid-cols-4 grid-rows-2 gap-2 overflow-hidden">
-        {ENDGAME_CARDS.map(card => {
-          const used = isCardUsed(card.id);
-          const isSelected = state.selectedCard === card.id;
-          const teams = getTeamsForCard(card.id);
+      {/* Team Picker + Optional Munten Editor Bar */}
+      <div
+        className="grid gap-1.5 shrink-0"
+        style={{ gridTemplateColumns: `repeat(${Math.min(8, Math.max(2, nrTeams))}, minmax(0, 1fr))` }}
+      >
+        {teamNumbers.map((n) => {
+          const isTarget = activeTeamNumber === n;
+          const canAssign = Boolean(activeCardId) && stage !== "revealed" && stage !== "calculated";
+          const color = TEAM_BADGE_COLORS[n] || "#ffd76a";
 
           return (
             <div
-              key={card.id}
-              onClick={() => handleCardClick(card)}
-              className={`relative rounded-xl overflow-hidden border-2 transition-all duration-200 flex flex-col h-full w-full group ${
-                used
-                  ? 'opacity-30 grayscale cursor-not-allowed border-zinc-800 bg-black/40'
-                  : isSelected
-                  ? 'border-orange-500 ring-2 ring-orange-500/50 scale-[1.01] shadow-lg shadow-orange-500/40 cursor-pointer bg-orange-950/40'
-                  : 'border-orange-500/30 hover:border-orange-500 hover:scale-[1.01] cursor-pointer bg-zinc-900/70 shadow'
+              key={n}
+              className={`p-1.5 rounded-xl border-2 flex items-center justify-between gap-1.5 transition ${
+                isTarget
+                  ? "bg-[#16296a] border-[#ffd76a] ring-2 ring-[#ffd76a]/40"
+                  : canAssign
+                  ? "bg-[#070f29]/85 border-white/30 hover:border-[#ffd76a]"
+                  : "bg-[#070f29]/55 border-white/10 opacity-75"
               }`}
             >
-              <img
-                src={card.image}
-                alt={card.name}
-                className="w-full h-full object-cover transition-transform duration-200 group-hover:scale-102"
-              />
+              <button
+                type="button"
+                disabled={!canAssign || busy}
+                onClick={() => void postEndgameAction({ action: "assign_team", teamNumber: n, cardId: activeCardId })}
+                className="flex items-center gap-1.5 min-w-0 flex-1 text-left cursor-pointer disabled:cursor-default"
+              >
+                <span
+                  className="w-6 h-6 rounded-full border border-white grid place-items-center font-black text-xs text-[#070f29] flex-none"
+                  style={{ backgroundColor: color }}
+                >
+                  {n}
+                </span>
+                <span className="text-xs font-bold text-[#fbf4dc] truncate">Team {n}</span>
+              </button>
 
-              {/* Team Pick Badge */}
-              {teams.length > 0 && (
-                <div className="absolute top-1.5 right-1.5 z-10 px-1.5 py-0.5 rounded-full bg-yellow-400 text-black text-[10px] font-bold shadow flex items-center gap-1">
-                  👑 {teams.join(', ')}
-                </div>
+              {muntenEnabled && (
+                <input
+                  type="number"
+                  min={0}
+                  value={scores[n] ?? 10}
+                  onChange={(e) => handleMuntenInput(n, e.target.value)}
+                  className="w-12 bg-black/50 border border-white/25 rounded px-1 py-0.5 text-right text-xs font-bold text-[#ffd76a]"
+                  title={`Munten Team ${n}`}
+                />
               )}
-
-              {/* Bottom Label with Munten Outcome */}
-              <div className="absolute inset-x-0 bottom-0 pt-4 pb-1 px-1 bg-gradient-to-t from-black/95 via-black/75 to-transparent flex flex-col items-center justify-end text-center">
-                <span className="text-white text-xs md:text-sm font-bold tracking-wide drop-shadow-md">
-                  {card.name}
-                </span>
-                <span className="text-[11px] text-orange-300 font-medium line-clamp-1">
-                  {card.line1} {card.line2.replace(/<[^>]+>/g, '')}
-                </span>
-                {used && <span className="text-[9px] text-zinc-400 uppercase font-semibold">Gespeeld</span>}
-              </div>
             </div>
           );
         })}
       </div>
 
-      {/* Bottom Instructions bar - Ultra compact single line */}
-      <div className="mt-1.5 pt-1.5 border-t border-white/10 flex items-center justify-between text-[11px] text-gray-400 flex-shrink-0">
-        <div className="flex items-center gap-3">
-          <span className="flex items-center gap-1">
-            <kbd className="px-1.5 py-0.2 rounded bg-white/10 border border-white/20 font-mono text-orange-300">Klik</kbd>
-            <span>Kies</span>
-          </span>
-          <span className="flex items-center gap-1">
-            <kbd className="px-1.5 py-0.2 rounded bg-white/10 border border-white/20 font-mono text-orange-300">→</kbd>
-            <span>Reveal / Terug</span>
-          </span>
-          <span className="flex items-center gap-1">
-            <kbd className="px-1.5 py-0.2 rounded bg-white/10 border border-white/20 font-mono text-orange-300">R</kbd>
-            <span>Reset</span>
-          </span>
-          <span className="flex items-center gap-1">
-            <kbd className="px-1.5 py-0.2 rounded bg-white/10 border border-white/20 font-mono text-orange-300">E</kbd>
-            <span>End Card (QR)</span>
-          </span>
-        </div>
+      {/* 8 Visual Show-Pack Cards Grid (2x4, zero scrolling) */}
+      <div className="flex-1 min-h-0 grid grid-cols-4 grid-rows-2 gap-2.5 overflow-hidden">
+        {cards.map((card) => {
+          const isFeatured = activeCardId === card.id;
+          const isCardUsed = usedCards.includes(card.id);
+          const assignedEntry = Object.entries(assignments).find(([, cid]) => cid === card.id);
+          const assignedTeamNum = assignedEntry ? Number(assignedEntry[0]) : 0;
+          const imgUrl = resolveDisplayMedia(card.image, mediaOrigin);
+          const plainOutcome = `${card.line1} · ${card.line2.replace(/<[^>]+>/g, "")}`;
 
-        <div className="text-right text-gray-500 text-[10px]">
-          Fase: 20/01 · Geen Scrollen Nodig
-        </div>
+          return (
+            <button
+              key={card.id}
+              type="button"
+              disabled={busy || isCardUsed}
+              onClick={() => void postEndgameAction({ action: "select_card", cardId: card.id })}
+              className={`relative rounded-xl border-2 overflow-hidden bg-[#070f29] flex flex-col h-full w-full text-left transition cursor-pointer ${
+                isFeatured && !isCardUsed
+                  ? "border-[#ffd76a] ring-2 ring-[#ffd76a]/60 scale-[1.01]"
+                  : isCardUsed
+                  ? "border-white/15 opacity-30 grayscale cursor-not-allowed"
+                  : assignedTeamNum
+                  ? "border-white/60"
+                  : "border-white/20 hover:border-[#ffd76a]/70"
+              }`}
+            >
+              <div className="relative flex-1 min-h-0 w-full bg-[#070f29]">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={imgUrl} alt={card.name} className="w-full h-full object-cover" />
+                {assignedTeamNum > 0 && (
+                  <span
+                    className="absolute top-1.5 left-1.5 px-2 py-0.5 rounded-full border border-white text-[11px] font-black text-[#070f29] shadow"
+                    style={{ backgroundColor: TEAM_BADGE_COLORS[assignedTeamNum] || "#ffd76a" }}
+                  >
+                    Team {assignedTeamNum}
+                  </span>
+                )}
+              </div>
+              <div className="px-2 py-1 bg-[#070f29] w-full text-center border-t border-white/10 shrink-0">
+                <div className="text-xs font-bold text-white truncate">{card.name}</div>
+                <div className="text-[11px] font-medium text-[#ffd76a] truncate">{plainOutcome}</div>
+              </div>
+            </button>
+          );
+        })}
       </div>
     </div>
   );

@@ -2,6 +2,7 @@
   "id": "christmas",
   "name": "Merry Christmas Ranking",
   "emoji": "🎄",
+  "branding": "classic",
   "colors": {
     "theme": "#ffc857",
     "accent": "#ff2d86",
@@ -53,87 +54,186 @@
     },
     "07/05": {
       "heading": "Superfoods /n Ik zweer erbij",
-      "image": "RankingSuperfoods.m4v"
+      "image": "RankingSuperfoods.m4v",
+      "particles": [
+        "🥑",
+        "🫐",
+        "🥦",
+        "🍓",
+        "🥝",
+        "🌿"
+      ],
+      "motion": "B"
     },
     "07/06": {
       "heading": "Ik flirt soms /n om iets te krijgen",
-      "image": "RankingFlirt.m4v"
+      "image": "RankingFlirt.m4v",
+      "particles": [
+        "💋",
+        "💕",
+        "😘",
+        "😉",
+        "💘",
+        "🌹"
+      ],
+      "motion": "C"
     },
     "07/07": {
       "heading": "Houseparty /n Niks leukers dan",
-      "image": "RankingHouseparty.m4v"
+      "image": "RankingHouseparty.m4v",
+      "particles": [
+        "🎉",
+        "🪩",
+        "🎈",
+        "🍾",
+        "🎶",
+        "✨"
+      ],
+      "motion": "B"
     },
     "07/08": {
       "heading": "Socials checken /n Het eerste wat ik doe",
-      "image": "RankingSocials.m4v"
+      "image": "RankingSocials.m4v",
+      "particles": [
+        "📱",
+        "❤️",
+        "👍",
+        "💬",
+        "🔔",
+        "⭐"
+      ],
+      "motion": "C"
     },
     "07/09": {
       "heading": "Kleding /n Mijn hele salaris gaat op aan",
-      "image": "RankingKleding.m4v"
+      "image": "RankingKleding.m4v",
+      "particles": [
+        "👗",
+        "👠",
+        "👜",
+        "🕶️",
+        "👕",
+        "💳"
+      ],
+      "motion": "B"
     },
     "07/10": {
       "heading": "In een 'all-in' /n Ik zweer bij een vakantie",
-      "image": "All-In.m4v"
+      "image": "All-In.m4v",
+      "particles": [
+        "🌴",
+        "☀️",
+        "🍹",
+        "🏖️",
+        "✈️",
+        "🍉"
+      ],
+      "motion": "C"
     },
     "07/11": {
       "heading": "Sauna /n Ik vind dat zo vies",
-      "image": "RankingSauna.m4v"
+      "image": "RankingSauna.m4v",
+      "particles": [
+        "💧",
+        "♨️",
+        "🧖",
+        "🔥",
+        "🧴",
+        "💦"
+      ],
+      "motion": "B"
     },
     "07/12": {
       "heading": "Met een collega /n Heb ik weleens wat gehad",
-      "image": "RankingCollega.m4v"
+      "image": "RankingCollega.m4v",
+      "particles": [
+        "💼",
+        "☕",
+        "📎",
+        "💋",
+        "🖇️",
+        "📅"
+      ],
+      "motion": "C"
     },
     "07/13": {
       "heading": "Billen /n Ik val echt op",
-      "image": "RankingBillen.m4v"
+      "image": "RankingBillen.m4v",
+      "particles": [
+        "🍑",
+        "🍑",
+        "🍑",
+        "💥",
+        "👀",
+        "✨"
+      ],
+      "motion": "B"
     },
     "07/14": {
       "heading": "Gat in mijn hand /n Ik heb een enorm",
-      "image": "RankingGat.m4v"
+      "image": "RankingGat.m4v",
+      "particles": [
+        "💸",
+        "💶",
+        "🪙",
+        "💳",
+        "🛍️",
+        "💰"
+      ],
+      "motion": "C"
     },
     "07/15": {
       "heading": "Teveel /n Ik drink nooit",
-      "image": "RankingDrink.m4v"
+      "image": "RankingDrink.m4v",
+      "particles": [
+        "🍺",
+        "🍷",
+        "🥂",
+        "🍸",
+        "🍾",
+        "🫧"
+      ],
+      "motion": "B"
     },
     "10/01": {
       "heading": "",
       "image": "TrailerTop3.mp4"
     },
     "10/05": {
-      "heading": "Wie wordt er heel snel verliefd",
-      "image": "verliefd.webp"
+      "heading": "Wie kust er als eerste na wat drank /n onder de mistletoe?",
+      "image": "mistletoe-flirt.webp"
     },
     "10/06": {
-      "heading": "Wie is de ideale schoonzoon of zus?",
-      "image": "schoonzoon.webp"
+      "heading": "Wie overleeft het kerstdiner bij de schoonfamilie zónder ruzie te maken?",
+      "image": "golden-inlaw-headroom.png"
     },
     "10/07": {
-      "heading": "Vliegtuig neer in de Andes. Wie eet je eerst op?",
-      "image": "andes.webp"
+      "heading": "Wie heeft er na de kerstborrel /n de stevigste blackout",
+      "image": "hangover-santa.webp"
     },
     "10/08": {
-      "heading": "Wie zou je niet op je kinderen laten passen?",
-      "image": "kinderen.webp"
+      "heading": "Wie verklapt zonder na te denken /n dat de Kerstman niet bestaat?",
+      "image": "bad-santa-headroom.png"
     },
     "10/09": {
-      "heading": "Wie heeft de meeste crypto's",
-      "image": "crypto.webp"
+      "heading": "Wie geeft zonder probleem een maandsalaris uit /n aan kerst cadeaus en luxe eten",
+      "image": "scrooge-luxury-headroom.png"
     },
     "10/10": {
-      "heading": "Wie komt het vaakst te laat?",
-      "image": "cry.webp"
+      "heading": "Wie rent er gestrest op kerstavond nog snel /n naar een tankstation voor cadeaus?",
+      "image": "panicked-elf-headroom.png"
     },
     "10/11": {
-      "heading": "Wie maakt als eerste een OnlyFans account?",
-      "image": "only.webp"
+      "heading": "Wie trekt de meest gewaagde 'sexy Santa' outfit aan naar de kerstborrel?",
+      "image": "glam-santa-headroom.png"
     },
     "10/12": {
-      "heading": "Wie moet je zeker geen geheim vertellen?",
-      "image": "geheim.webp"
+      "heading": "Wie geeft schaamteloos een gekregen kerstcadeau door aan iemand anders?",
+      "image": "regifter-grinch-headroom.png"
     },
     "10/13": {
-      "heading": "Wie neem je mee naar een parenclub?",
-      "image": "parenclub.webp"
+      "heading": "Met wie ontsnap je het saaie kerstuitje /n om vervolgens te gaan knallen in een club?",
+      "image": "club-reindeer-headroom.png"
     },
     "13/01": {
       "heading": "Krakende Karakters",
@@ -164,44 +264,44 @@
       "image": ""
     },
     "17/05": {
-      "heading": "Wie mag een pukkel op je bil uitknijpen?",
-      "image": "pukkel.webp"
+      "heading": "Wie vraag je om hulp als je met je tong bent vastgevroren aan een lantaarnpaal?",
+      "image": "frozen-tongue.webp"
     },
     "17/06": {
-      "heading": "Wie denkt altijd gelijk te hebben?",
-      "image": "right.webp"
+      "heading": "Wie bemoeit zich met het kerstdiner en krijgt ruzie met de chef?",
+      "image": "gordon-ramsay-headroom.png"
     },
     "17/07": {
-      "heading": "Wie doet mee aan naakte fotoshoot?",
-      "image": "plaatje.webp"
+      "heading": "Wie zou voor €500 poedelnaakt met alleen een kerstmuts door de sneeuw rennen?",
+      "image": "snow-dash-headroom.png"
     },
     "17/08": {
-      "heading": "Wie is de grootste zuiplap van de familie?",
-      "image": "40dagen.webp"
+      "heading": "Wie heeft op eerste kerstdag om 14:00 uur /n al meer champagne op dan eigenlijk verstandig is?",
+      "image": "tipsy-champagne.webp"
     },
     "17/09": {
-      "heading": "Wie kan absoluut niet tegen kritiek?",
-      "image": "verlies.webp"
+      "heading": "Wie gooit het monopoliespel door de kamer /n als hij of zij verliest op kerstavond.",
+      "image": "boardgame-meltdown-headroom.png"
     },
     "17/10": {
-      "heading": "Wie laat weleens een wind?",
-      "image": "echt.webp"
+      "heading": "Wie laat - na de spruitjes - stiekem een wind /n en geeft de hond de schuld.",
+      "image": "gourmet-blame-headroom.png"
     },
     "17/11": {
-      "heading": "Wie maakt de lelijkste Selfies?",
-      "image": "selfie.webp"
+      "heading": "Wie verpest gegarandeerd de officiële kerstfoto met een vreselijk scheve bek?",
+      "image": "christmas-photobomb.webp"
     },
     "17/12": {
-      "heading": "Wie is meest verslaafd aan Social Media?",
-      "image": "socials.webp"
+      "heading": "Wie moet élk gerecht van het kerstdiner eerst 5 minuten fotograferen voor Instagram?",
+      "image": "foodie-influencer-headroom.png"
     },
     "17/13": {
-      "heading": "Wie heeft de grootste mond?",
-      "image": ""
+      "heading": "Wie start bij het kerstdiner na twee wijntjes altijd de meest verhitte discussie?",
+      "image": "dinner-debate-headroom.png"
     },
     "17/14": {
-      "heading": "Wie is de grootste drama queen?",
-      "image": ""
+      "heading": "Wie zoent er op de kerstborrel stiekem in het archief of bij het kopieerapparaat?",
+      "image": "secret-office-flirt.webp"
     },
     "20/01": {
       "heading": "De Finale",
@@ -636,5 +736,10 @@
         "line2": "kreunend"
       }
     ]
+  },
+  "endCard": "end.m4v",
+  "motionTitles": {
+    "font": "Anton",
+    "soundtrack": "zitten-soundtrack.m4a"
   }
 }

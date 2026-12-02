@@ -1,6 +1,8 @@
 'use client';
 
-import { showIdFromHeadings } from '../../../rankingengine/packs.ts';
+import { showIdFromHeadings, getShowPack, getMotionTitle } from '../../../rankingengine/packs.ts';
+import MotionTitlePlayer from '@/components/motion/MotionTitlePlayer';
+import { useSyncActiveShow } from '../../../rankingengine/activeShow.ts';
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import DisplayVideo from '@/components/common/DisplayVideo';
 import { ShowIntroduction } from '@/show/branding';
@@ -10,11 +12,14 @@ import '@/modules/fases/auto-register';
 import { FASES, findFaseModule } from '@/modules/fases';
 import { safeJsonStr } from '@/lib/jsonUtils';
 import { ShowTrailerTitle } from '@/show/branding';
-import { subscribeToLocalSessionSync } from '@/lib/localDisplaySync';
+import { subscribeToLocalSessionSync, broadcastMediaAlert } from '@/lib/localDisplaySync';
+import { reconcileDisplaySession, extractCueVersion } from '@/lib/cueSync.mjs';
+import { resolveDisplayMedia, useDisplayMediaOrigin } from '@/lib/displayMedia';
 import { useSingleFlightPoll } from '@/lib/useSingleFlightPoll';
 import QRCode from 'qrcode';
+import { isJefRehearsal } from '@/show/rehearsal.mjs';
 
-const APP_VERSION = "v9.4.51";
+const APP_VERSION = "v9.4.53";
 
 interface PlayersByTeam {
   [teamNumber: number]: string[];
@@ -81,11 +86,16 @@ function ZittenDisplayCounters({ sessionId, faseKey }: { sessionId?: string; fas
 
 export default function DisplayPage() {
   const [currentSession, setCurrentSession] = useState<RankingSession | null>(null);
+  const activeShowId = useSyncActiveShow(currentSession?.headings);
+  const mediaOrigin = useDisplayMediaOrigin();
+  const isCreepy = getShowPack(activeShowId).branding === 'creepy';
   const [playersByTeam, setPlayersByTeam] = useState<PlayersByTeam>({});
   const [isLoading, setIsLoading] = useState(true);
   const [isMounted, setIsMounted] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [gameCode, setGameCode] = useState<string>('');
+  const [playbackWarning, setPlaybackWarning] = useState<string | null>(null);
+  const [sessionMismatchId, setSessionMismatchId] = useState<string | null>(null);
   const [currentMedia, setCurrentMedia] = useState<
     | null
     | { url: string; name: string; type: 'video' | 'image'; fallbackLocalUrl?: string }
@@ -128,11 +138,6 @@ export default function DisplayPage() {
     setModuleStates((prev) => ({ ...prev, ...newStates }));
   }, [currentSession]);
 
-  // Generate a random 4-digit game code
-  const generateGameCode = () => {
-    return Math.floor(1000 + Math.random() * 9000).toString();
-  };
-
   // Get team assignments from prefixed player names (rock-solid approach)
   const getTeamAssignments = (session: RankingSession): PlayersByTeam => {
     // Add fallback for missing or empty playernames
@@ -161,19 +166,35 @@ export default function DisplayPage() {
       setIsLoading(true);
       setError(null);
 
-      const sessions = await rankingService.getAllSessions();
+      const explicitSession = new URLSearchParams(window.location.search).get('session');
+      if (explicitSession) {
+        const response = await fetch(`/api/session-state?id=${encodeURIComponent(explicitSession)}`);
+        if (!response.ok) throw new Error('Deze sessie is niet gevonden.');
+        const { session } = await response.json();
+        lockedSessionId.current = session.id;
+        setSessionMismatchId(null);
+        setCurrentSession(session);
+        localCueVersionRef.current = Math.max(localCueVersionRef.current, extractCueVersion(session));
+        setPlayersByTeam(getTeamAssignments(session));
+        setGameCode(session.id);
+        return;
+      }
+
+      const sessions = (await rankingService.getAllSessions()).filter(session => !isJefRehearsal(session));
       if (sessions.length === 0) {
         setError('No active sessions found');
         return;
       }
 
       const latestShallow = sessions[0] as unknown as RankingSession;
+      let resolvedSessionId = latestShallow.id;
       // Fetch fresh session via server API to ensure joined_players & latest state
       try {
         const res = await fetch('/api/session-state?id=latest');
         if (res.ok) {
           const json = await res.json();
           if (json?.session) {
+            resolvedSessionId = json.session.id;
             // If on 01/01 and there are joined players from previous test/show, clear them
             if (json.session.current_fase === '01/01' && Array.isArray(json.session.joined_players) && json.session.joined_players.length > 0) {
               fetch('/api/session-state', {
@@ -184,6 +205,7 @@ export default function DisplayPage() {
               json.session.joined_players = [];
             }
             setCurrentSession(json.session);
+            localCueVersionRef.current = Math.max(localCueVersionRef.current, extractCueVersion(json.session));
             const teamAssignments = getTeamAssignments(json.session);
             setPlayersByTeam(teamAssignments);
           }
@@ -192,6 +214,7 @@ export default function DisplayPage() {
         // Fallback to PB client direct if API route is unavailable
         try {
           const full = await rankingService.getSessionById(latestShallow.id);
+          resolvedSessionId = full.id;
           setCurrentSession(full as unknown as RankingSession);
         } catch {
           setCurrentSession(latestShallow);
@@ -200,17 +223,15 @@ export default function DisplayPage() {
         setPlayersByTeam(teamAssignments);
       }
 
-      // Generate game code if not exists
-      if (!gameCode) {
-        setGameCode(generateGameCode());
-      }
+      // Always bind QR code to real session ID so findSessionForCode resolves deterministically
+      setGameCode(resolvedSessionId);
 
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load session data');
     } finally {
       setIsLoading(false);
     }
-  }, [gameCode]);
+  }, []);
 
   // Fullscreen functionality
   const toggleFullScreen = () => {
@@ -225,12 +246,6 @@ export default function DisplayPage() {
 
   useEffect(() => {
     setIsMounted(true);
-    // Load Google Fonts
-    const link = document.createElement('link');
-    link.href = 'https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@300;400;500;600;700&display=swap';
-    link.rel = 'stylesheet';
-    document.head.appendChild(link);
-
     loadSessionData();
 
     // Display is permanently muted per architecture (audio exclusively via Presenter MacBook)
@@ -253,16 +268,23 @@ export default function DisplayPage() {
 
     return () => {
       document.removeEventListener('keydown', handleKeyDown);
-      document.head.removeChild(link);
     };
   }, [loadSessionData, forceUnlockAudio]);
 
-  const lastLocalSyncTs = useRef<number>(0);
+  const localCueVersionRef = useRef<number>(0);
 
   // Subscribe to instant local presenter sync (0 ms latency over BroadcastChannel / localStorage)
   useEffect(() => {
     const unsubscribe = subscribeToLocalSessionSync((payload) => {
-      lastLocalSyncTs.current = Date.now();
+      const current = currentSessionRef.current;
+      if (current?.id && payload.sessionId && current.id !== payload.sessionId) {
+        setSessionMismatchId(payload.sessionId);
+        return;
+      }
+      setSessionMismatchId(null);
+      if (typeof payload.cueVersion === 'number' && payload.cueVersion > localCueVersionRef.current) {
+        localCueVersionRef.current = payload.cueVersion;
+      }
       setCurrentSession((prev) => {
         if (!prev) return null;
         if (prev.id && payload.sessionId && prev.id !== payload.sessionId) return prev;
@@ -272,7 +294,7 @@ export default function DisplayPage() {
     return () => unsubscribe();
   }, []);
 
-  // Poll session state via single-flight cached server proxy (never stacks requests)
+  // Poll session state via single-flight cached server proxy using monotonic cueVersion reconciliation (no 4s rollback!)
   const pollSession = useCallback(async (signal: AbortSignal) => {
     try {
       const urlParams = new URLSearchParams(window.location.search);
@@ -280,47 +302,64 @@ export default function DisplayPage() {
 
       const res = await fetch(`/api/session-state?id=${targetId}`, { signal });
       if (!res.ok) return;
-      const { session: fresh } = await res.json();
+      const body = await res.json();
+      const fresh = body?.session;
+      const isStale = Boolean(body?.stale);
       if (!fresh) return;
 
-      const timeSinceLocalSync = Date.now() - lastLocalSyncTs.current;
-      if (timeSinceLocalSync < 4000) {
-        // Protect local authoritative phase from delayed server response
-        delete (fresh as any).current_fase;
-        delete (fresh as any).top3_state;
-        delete (fresh as any).top10_state;
-        delete (fresh as any).krakende_state;
-        delete (fresh as any).endgame_state;
-      }
-
       const freshFase = fresh.current_fase || '?';
-      setPollDebug(prev => ({ ...prev, count: prev.count + 1, lastPbFase: freshFase, error: '' }));
+      setPollDebug((prev) => ({
+        ...prev,
+        count: prev.count + 1,
+        lastPbFase: `${freshFase}${isStale ? '(stale)' : ''}`,
+        error: '',
+      }));
 
       setCurrentSession((prev) => {
-        if (!prev) return fresh;
-        if (fresh.id !== prev.id) {
-          console.log(`[Display] Switched to new active game session: ${fresh.id}`);
-          return fresh;
+        const { session: reconciled, acceptedCueVersion } = reconcileDisplaySession(
+          prev,
+          fresh,
+          localCueVersionRef.current,
+          { stale: isStale }
+        );
+        localCueVersionRef.current = acceptedCueVersion;
+
+        if (!prev) return reconciled;
+        if (reconciled.id !== prev.id) {
+          console.log(`[Display] Switched to new active game session: ${reconciled.id}`);
+          setGameCode(reconciled.id);
+          setPlayersByTeam(getTeamAssignments(reconciled));
+          setSessionMismatchId(null);
+          return reconciled;
         }
-        if (fresh.current_fase === '01/01' && prev.current_fase !== '01/01') {
-          fresh.joined_players = [];
+        if (reconciled.current_fase === '01/01' && prev.current_fase !== '01/01') {
+          reconciled.joined_players = [];
         }
-        if (fresh.current_fase === prev.current_fase && fresh.headings === prev.headings
-          && JSON.stringify(fresh.teamleaders) === JSON.stringify((prev as Record<string, unknown>).teamleaders)
-          && JSON.stringify((fresh as Record<string, unknown>).joined_players) === JSON.stringify((prev as Record<string, unknown>).joined_players)) {
+        if (
+          reconciled.current_fase === prev.current_fase &&
+          reconciled.headings === prev.headings &&
+          JSON.stringify(reconciled.teamleaders) === JSON.stringify((prev as Record<string, unknown>).teamleaders) &&
+          JSON.stringify((reconciled as Record<string, unknown>).joined_players) ===
+            JSON.stringify((prev as Record<string, unknown>).joined_players)
+        ) {
           let changed = false;
           Object.values(FASES).forEach((mod) => {
             const sf = mod.stateField;
             if (!sf) return;
-            if (JSON.stringify((fresh as Record<string, unknown>)[sf]) !== JSON.stringify((prev as Record<string, unknown>)[sf])) changed = true;
+            if (
+              JSON.stringify((reconciled as Record<string, unknown>)[sf]) !==
+              JSON.stringify((prev as Record<string, unknown>)[sf])
+            ) {
+              changed = true;
+            }
           });
           if (!changed) return prev;
         }
-        return { ...prev, ...fresh };
+        return reconciled;
       });
-    } catch (e: any) {
-      if (e?.name !== 'AbortError') {
-        setPollDebug(prev => ({ ...prev, error: String(e) }));
+    } catch (e: unknown) {
+      if ((e as { name?: string })?.name !== 'AbortError') {
+        setPollDebug((prev) => ({ ...prev, error: String(e) }));
       }
     }
   }, []);
@@ -343,41 +382,48 @@ export default function DisplayPage() {
 
     const resolveMedia = (name: string) => {
       if (!name) return '';
-      return motherfileService.fileUrl(name, showIdFromHeadings(currentSession.headings));
+      const rawUrl = motherfileService.fileUrl(name, showIdFromHeadings(currentSession.headings));
+      return resolveDisplayMedia(rawUrl, mediaOrigin);
     };
 
     if (!fileName) {
-      // No media in ranking headings → skip (no motherfile fallback needed)
-      console.log('[Display] No media for fase', faseKey);
+      setPlaybackWarning(null);
       setCurrentMedia(null);
       return;
     }
 
+    const rawFallbackUrl = motherfileService.fileUrl(fileName, showIdFromHeadings(currentSession.headings));
     const mediaUrl = resolveMedia(fileName);
     const isVideo = /(\.mp4|\.mov|\.avi|\.m4v|\.webm)$/i.test(mediaUrl || fileName);
 
-    console.log('[Display] Resolved media from local pics folder', { faseKey, fileName, isVideo, mediaUrl });
-    setCurrentMedia({ url: mediaUrl, name: fileName, type: isVideo ? 'video' : 'image', fallbackLocalUrl: mediaUrl });
+    setPlaybackWarning(null);
+    setCurrentMedia({ url: mediaUrl, name: fileName, type: isVideo ? 'video' : 'image', fallbackLocalUrl: rawFallbackUrl });
 
-  }, [currentSession]);
+  }, [currentSession, mediaOrigin]);
 
   // Removed mute state syncing; videos play with sound by default
 
-  // Generate QR code 100% locally with offline fallback
+  // Generate QR code 100% locally with SVG data-URI fallback
   const [localQrDataUrl, setLocalQrDataUrl] = useState<string>('');
   const currentOrigin = typeof window !== 'undefined' ? window.location.origin : (process.env.NEXT_PUBLIC_DOMAIN ? `https://${process.env.NEXT_PUBLIC_DOMAIN}` : 'https://ranking.pinkmilk.eu');
+  const activeJoinCode = (gameCode || currentSession?.id || '').trim();
+  const joinUrl = activeJoinCode ? `${currentOrigin}/player?code=${encodeURIComponent(activeJoinCode)}` : `${currentOrigin}/player`;
 
   useEffect(() => {
-    const targetUrl = `${currentOrigin}/player?code=${gameCode}`;
-    QRCode.toDataURL(targetUrl, { width: 320, margin: 1, color: { dark: '#000000', light: '#ffffff' } })
+    if (!activeJoinCode) return;
+    QRCode.toDataURL(joinUrl, { width: 320, margin: 1, color: { dark: '#000000', light: '#ffffff' } })
       .then(setLocalQrDataUrl)
-      .catch((err) => {
-        console.warn('[Display] Local QR generation fallback:', err);
-        setLocalQrDataUrl(`https://api.qrserver.com/v1/create-qr-code/?size=320x320&data=${encodeURIComponent(targetUrl)}`);
+      .catch(async () => {
+        try {
+          const svg = await QRCode.toString(joinUrl, { type: 'svg', margin: 1 });
+          setLocalQrDataUrl(`data:image/svg+xml;utf8,${encodeURIComponent(svg)}`);
+        } catch {
+          setLocalQrDataUrl('');
+        }
       });
-  }, [currentOrigin, gameCode]);
+  }, [activeJoinCode, joinUrl]);
 
-  const qrCodeUrl = localQrDataUrl || `https://api.qrserver.com/v1/create-qr-code/?size=320x320&data=${encodeURIComponent(`${currentOrigin}/player?code=${gameCode}`)}`;
+  const qrCodeUrl = localQrDataUrl;
 
   // Only show media overlay if there's a file
   const allowMediaOverlay = true;
@@ -409,11 +455,36 @@ export default function DisplayPage() {
     );
   }
 
-  // Version badge (shown on all paths)
-  const versionBadge = (
-    <div className="fixed z-[9999] text-white/50 text-xs" style={{ fontFamily: 'monospace', bottom: '10px', left: '50%', transform: 'translateX(-50%)' }}>
-      {APP_VERSION} | fase: {currentSession?.current_fase || '?'} | poll#{pollDebug.count} pb:{pollDebug.lastPbFase} {pollDebug.error ? '❌' + pollDebug.error : ''}
+  // Version badge + Session Mismatch Warning (shown on all paths)
+  const mismatchBanner = sessionMismatchId && sessionMismatchId !== currentSession?.id ? (
+    <div
+      role="alert"
+      data-testid="display-session-mismatch"
+      className="fixed top-3 left-1/2 -translate-x-1/2 z-[9999] bg-amber-600/95 border-2 border-amber-200 text-white px-4 py-2 rounded-xl text-sm font-bold shadow-2xl flex items-center gap-3"
+    >
+      <span>
+        ⚠️ Sessie-mismatch: Presenter bedient <code className="font-mono">{sessionMismatchId.slice(0, 8)}</code> terwijl Display op{' '}
+        <code className="font-mono">{currentSession.id.slice(0, 8)}</code> staat
+      </span>
+      <button
+        type="button"
+        onClick={() => {
+          window.location.href = `/display?session=${encodeURIComponent(sessionMismatchId)}`;
+        }}
+        className="px-3 py-1 rounded-lg bg-white text-amber-950 text-xs font-black hover:bg-amber-50 cursor-pointer"
+      >
+        Koppel aan Presenter
+      </button>
     </div>
+  ) : null;
+
+  const versionBadge = (
+    <>
+      {mismatchBanner}
+      <div className="fixed z-[9999] text-white/50 text-xs" style={{ fontFamily: 'monospace', bottom: '10px', left: '50%', transform: 'translateX(-50%)' }}>
+        {APP_VERSION} | sessie: {currentSession?.id?.slice(0, 6) || '?'} | fase: {currentSession?.current_fase || '?'} | poll#{pollDebug.count} pb:{pollDebug.lastPbFase} {pollDebug.error ? '❌' + pollDebug.error : ''}
+      </div>
+    </>
   );
 
   // Render logging removed to reduce console spam
@@ -445,7 +516,7 @@ export default function DisplayPage() {
       const heading = faseService.getCurrentHeading(headingsJson, currentSession.current_fase) || '';
       const imageName = faseService.getCurrentImage(headingsJson, currentSession.current_fase) || '';
       const showId = showIdFromHeadings(headingsJson);
-      const mediaUrl = imageName ? motherfileService.fileUrl(imageName, showId) : '';
+      const mediaUrl = imageName ? resolveDisplayMedia(motherfileService.fileUrl(imageName, showId), mediaOrigin) : '';
       const ModDisplay = mod.DisplayView;
       const allPlayerNames = currentSession.playernames ? teamService.parsePlayerNames(currentSession.playernames) : [];
       console.log(`[Display ${APP_VERSION}] Rendering module`, mod.title, 'for', currentSession.current_fase);
@@ -467,8 +538,10 @@ export default function DisplayPage() {
   }
 
   console.log(`[Display ${APP_VERSION}] Falling through to media overlay for fase`, currentSession?.current_fase);
+  // Coded motion-graphic title instead of the fase video (display is silent; sound plays on the presenter)
+  const motionTitle = getMotionTitle(activeShowId, currentSession?.current_fase);
   return (
-    <div className="min-h-screen bg-[#07060a] bg-gradient-to-br from-[#0c0817] via-[#140822] to-[#1a0802] relative overflow-hidden text-white" style={{ fontFamily: 'Barlow Semi Condensed, sans-serif' }}>
+    <div className={`min-h-screen relative overflow-hidden ${isCreepy ? 'bg-[#07060a] bg-gradient-to-br from-[#0c0817] via-[#140822] to-[#1a0802] text-white' : 'bg-gradient-to-br from-yellow-400 via-pink-500 to-purple-600'}`} style={{ fontFamily: 'Barlow Semi Condensed, sans-serif' }}>
       <style dangerouslySetInnerHTML={{ __html: `
         video::-webkit-media-controls { display: none !important; }
         video::-webkit-media-controls-panel { display: none !important; }
@@ -484,21 +557,85 @@ export default function DisplayPage() {
           className="fixed inset-0 z-50 bg-black cursor-default"
 
         >
-          {currentMedia.type === 'video' ? (
+          {motionTitle ? (
+            <MotionTitlePlayer
+              key={`${activeShowId}-${currentSession?.current_fase}`}
+              heading={faseService.parseHeadings(currentSession?.headings || '{}')[currentSession?.current_fase || '']?.heading || ''}
+              look={motionTitle.look}
+              particles={motionTitle.particles}
+              font={motionTitle.font}
+            />
+          ) : currentMedia.type === 'video' ? (
             <>
               <DisplayVideo
                 key={currentMedia.url}
                 src={currentMedia.url}
                 className="relative w-full h-full object-contain"
                 freezeBeforeEnd={0.5}
-                onError={() => {
-                  setCurrentMedia((cm) => cm?.fallbackLocalUrl && cm.url !== cm.fallbackLocalUrl
-                    ? { ...cm, url: cm.fallbackLocalUrl } : cm);
+                onPlaying={() => {
+                  setPlaybackWarning(null);
+                  broadcastMediaAlert({
+                    sessionId: currentSession?.id,
+                    fase: currentSession?.current_fase,
+                    src: currentMedia.url,
+                    kind: 'recovered',
+                    message: '',
+                  });
+                }}
+                onPlaybackBlocked={() => {
+                  const msg = `Autoplay geblokkeerd op Display (${currentMedia.name}) — klik eenmaal op het Display-venster`;
+                  setPlaybackWarning(msg);
+                  broadcastMediaAlert({
+                    sessionId: currentSession?.id,
+                    fase: currentSession?.current_fase,
+                    src: currentMedia.url,
+                    kind: 'autoplay-blocked',
+                    message: msg,
+                  });
+                }}
+                onError={(detail) => {
+                  const msg = detail || `Media kon niet geladen worden op Display: ${currentMedia.name} (controleer MacBook Media Helper)`;
+                  setPlaybackWarning(msg);
+                  broadcastMediaAlert({
+                    sessionId: currentSession?.id,
+                    fase: currentSession?.current_fase,
+                    src: currentMedia.url,
+                    kind: 'load-error',
+                    message: msg,
+                  });
+                  setCurrentMedia((cm) =>
+                    cm?.fallbackLocalUrl && cm.url !== cm.fallbackLocalUrl
+                      ? { ...cm, url: cm.fallbackLocalUrl }
+                      : cm
+                  );
                 }}
               />
             </>
           ) : (
-            <img src={currentMedia.url} alt={currentMedia.name} className="w-full h-full object-contain" />
+            <img
+              src={currentMedia.url}
+              alt={currentMedia.name}
+              className="w-full h-full object-contain"
+              onError={() => {
+                const msg = `Afbeelding niet gevonden op Display: ${currentMedia.name}`;
+                setPlaybackWarning(msg);
+                broadcastMediaAlert({
+                  sessionId: currentSession?.id,
+                  fase: currentSession?.current_fase,
+                  src: currentMedia.url,
+                  kind: 'load-error',
+                  message: msg,
+                });
+              }}
+            />
+          )}
+          {playbackWarning && (
+            <div
+              role="alert"
+              className="fixed top-4 right-4 z-[9999] bg-red-700/95 border-2 border-red-300 text-white px-4 py-2.5 rounded-xl text-sm font-bold shadow-2xl max-w-md"
+            >
+              ⚠️ {playbackWarning}
+            </div>
           )}
           {/* Heading overlay: animated spooky overlay for trailers (xx/01), top center for normal fases */}
           {currentSession?.current_fase?.endsWith('/01') ? (
@@ -542,7 +679,13 @@ export default function DisplayPage() {
 
       {currentSession?.current_fase?.startsWith('01/') && (
         <>
-          <ShowIntroduction showname={currentSession.showname} city={currentSession.city} qrCodeUrl={qrCodeUrl} />
+          <ShowIntroduction
+            showname={currentSession.showname}
+            city={currentSession.city}
+            qrCodeUrl={qrCodeUrl}
+            joinUrl={joinUrl}
+            shortCode={activeJoinCode.slice(0, 6)}
+          />
 
           <div className="relative z-10 w-full px-4 py-8">
 

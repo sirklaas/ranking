@@ -617,9 +617,6 @@ export default function TestPage() {
                 fontFamily: 'Barlow Semi Condensed, sans-serif'
             }}
         >
-            {/* Google Fonts */}
-            <style>{`@import url('https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@300;400;600;700&display=swap');`}</style>
-
             <div className="max-w-6xl mx-auto px-4 py-6">
 
                 {/* Header */}

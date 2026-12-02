@@ -1,92 +1,70 @@
 "use client";
-import React, { useState, useEffect, useMemo } from 'react';
-import type { FaseCommonProps } from '@/types/fases';
-import { getEndgameCards, EndgameState, DEFAULT_ENDGAME_STATE } from './endgameData';
-import { ShowLogo } from '@/show/branding';
-import TrailerTitleCard from '@/components/common/TrailerTitleCard';
 
-const STORAGE_KEY = 'ranking_endgame_state';
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import type { FaseCommonProps } from "@/types/fases";
+import { getEndgameCards } from "./endgameData";
+import { ShowLogo } from "@/show/branding";
+import { buildUniversalPhotoAppUrl } from "@/lib/photoAppUrl";
+import { TEAM_BADGE_COLORS } from "@/components/endgame/localEndgameSync";
+import type { EndgameStage } from "@/lib/endgameSession";
 
+interface SlimEndgameState {
+  s: EndgameStage;
+  c: string; // active card id
+  t: number; // active team number
+  n: string; // active team label
+  m: string; // this phone's team assigned card id
+  r: number; // this phone's team revealed?
+  sc: number | null; // optional munten count
+  p?: number; // photoAppDisabled flag (1 = hidden)
+}
+
+const POLL_MS = 1800;
+const REVIEW_URL = "https://g.page/r/CUozJqhWiBhhEAE/review";
+
+/**
+ * Slim Dutch Finale phone view (ported from /pub).
+ * Polls ~100-byte JSON with ETag / 304 Not Modified, pauses when hidden,
+ * and NEVER leaks card outcomes before reveal on the big screen.
+ */
 const PlayerView: React.FC<FaseCommonProps> = ({
   sessionId,
   moduleStateJson,
   playerInfo,
   showId,
 }) => {
-  const ENDGAME_CARDS = getEndgameCards(showId);
-  const [localEndgameState, setLocalEndgameState] = useState<EndgameState | null>(null);
+  const cards = useMemo(() => getEndgameCards(showId), [showId]);
 
-  // Sync incoming props from parent / PB
-  useEffect(() => {
-    if (!moduleStateJson) return;
+  const initialStage = useMemo<EndgameStage>(() => {
+    if (!moduleStateJson) return "idle";
     try {
-      const parsed = typeof moduleStateJson === 'string' ? JSON.parse(moduleStateJson) : moduleStateJson;
-      if (parsed) {
-        setLocalEndgameState((prev) => {
-          if (!prev?.timestamp || (parsed.timestamp && parsed.timestamp >= prev.timestamp)) {
-            return parsed;
-          }
-          return prev;
-        });
-      }
+      const parsed = typeof moduleStateJson === "string" ? JSON.parse(moduleStateJson) : moduleStateJson;
+      if (parsed?.stage) return parsed.stage as EndgameStage;
+      if (parsed?.playbackState === "endtitle") return "finale";
+      if (parsed?.playbackState === "paused" && parsed?.selectedCard) return "card_selected";
     } catch {}
+    return "idle";
   }, [moduleStateJson]);
 
-  // Fast localStorage sync for same-machine testing (Safari/Chrome side-by-side or test-phones)
-  useEffect(() => {
-    let lastTs = 0;
-    const interval = setInterval(() => {
-      try {
-        const saved = localStorage.getItem(STORAGE_KEY);
-        if (saved) {
-          const fresh = JSON.parse(saved);
-          if (fresh.timestamp && fresh.timestamp > lastTs) {
-            lastTs = fresh.timestamp;
-            setLocalEndgameState(fresh);
-          }
-        }
-      } catch {}
-    }, 150);
+  const [snap, setSnap] = useState<SlimEndgameState>({
+    s: initialStage,
+    c: "",
+    t: 0,
+    n: "",
+    m: "",
+    r: 0,
+    sc: null,
+    p: 0,
+  });
+  const etagRef = useRef<string>("");
 
-    const handleStorage = (e: StorageEvent) => {
-      if (e.key === STORAGE_KEY && e.newValue) {
-        try {
-          const fresh = JSON.parse(e.newValue);
-          setLocalEndgameState(fresh);
-        } catch {}
-      }
-    };
-    window.addEventListener('storage', handleStorage);
-
-    return () => {
-      clearInterval(interval);
-      window.removeEventListener('storage', handleStorage);
-    };
-  }, []);
-
-  // Parse endgame state from local state or fallback
-  const state = useMemo<EndgameState>(() => {
-    const base = localEndgameState || (moduleStateJson ? (typeof moduleStateJson === 'string' ? JSON.parse(moduleStateJson) : moduleStateJson) : DEFAULT_ENDGAME_STATE);
-    return {
-      selectedCard: base?.selectedCard || null,
-      playbackState: base?.playbackState || 'grid',
-      usedCards: Array.isArray(base?.usedCards) ? base.usedCards : [],
-      teamSelections: base?.teamSelections || {},
-      revealedCards: Array.isArray(base?.revealedCards) ? base.revealedCards : [],
-      timestamp: base?.timestamp
-    };
-  }, [moduleStateJson, localEndgameState]);
-
-  // Resolve teamNumber and playerName with slot-aware localStorage fallback
   const teamNumber = useMemo(() => {
-    if (playerInfo?.teamNumber && playerInfo.teamNumber > 0) {
-      return playerInfo.teamNumber;
-    }
-    if (typeof window !== 'undefined') {
+    if (playerInfo?.teamNumber && playerInfo.teamNumber > 0) return playerInfo.teamNumber;
+    if (typeof window !== "undefined") {
       try {
-        const slot = new URLSearchParams(window.location.search).get('slot');
-        const key = slot ? `rankingPlayerData_slot${slot}` : 'rankingPlayerData';
-        const saved = JSON.parse(localStorage.getItem(key) || '{}');
+        const slot = new URLSearchParams(window.location.search).get("slot");
+        const key = slot ? `rankingPlayerData_slot${slot}` : "rankingPlayerData";
+        const saved = JSON.parse(localStorage.getItem(key) || "{}");
         const num = parseInt(saved.teamNumber, 10);
         if (num > 0) return num;
       } catch {}
@@ -95,162 +73,191 @@ const PlayerView: React.FC<FaseCommonProps> = ({
   }, [playerInfo?.teamNumber]);
 
   const playerName = useMemo(() => {
-    if (playerInfo?.playerName && playerInfo.playerName !== 'Speler') {
-      return playerInfo.playerName;
-    }
-    if (typeof window !== 'undefined') {
+    if (playerInfo?.playerName && playerInfo.playerName !== "Speler") return playerInfo.playerName;
+    if (typeof window !== "undefined") {
       try {
-        const slot = new URLSearchParams(window.location.search).get('slot');
-        const key = slot ? `rankingPlayerData_slot${slot}` : 'rankingPlayerData';
-        const saved = JSON.parse(localStorage.getItem(key) || '{}');
+        const slot = new URLSearchParams(window.location.search).get("slot");
+        const key = slot ? `rankingPlayerData_slot${slot}` : "rankingPlayerData";
+        const saved = JSON.parse(localStorage.getItem(key) || "{}");
         if (saved.playerName) return saved.playerName;
       } catch {}
     }
-    return playerInfo?.playerName || '';
+    return playerInfo?.playerName || "";
   }, [playerInfo?.playerName]);
 
-  const activeCard = useMemo(() => {
-    if (!state.selectedCard) return null;
-    return ENDGAME_CARDS.find(c => c.id === state.selectedCard) || null;
-  }, [state.selectedCard]);
+  useEffect(() => {
+    if (!sessionId) return;
+    let active = true;
+    let timer: ReturnType<typeof setTimeout> | null = null;
 
-  // 1. When presenter triggers End Card (via 'e' or button): show thank you & Photo App screen
-  if (state.playbackState === 'endtitle') {
-    return (
-      <div
-        className="min-h-screen w-full flex flex-col justify-between text-white select-none overflow-x-hidden"
-        style={{
-          fontFamily: 'Barlow Semi Condensed, sans-serif',
-          background: 'linear-gradient(135deg, #07060a 0%, #150a24 50%, #0d080c 100%)',
-          color: '#ffffff'
-        }}
-      >
-        <div className="relative w-full min-h-[105px] py-3 flex-shrink-0 overflow-hidden shadow-lg flex items-center justify-center">
-          <img
-            src="/assets/band.webp"
-            alt="Ranking Header"
-            className="absolute inset-0 w-full h-full object-cover object-center"
-          />
-          <div className="absolute inset-0 bg-black/20" />
-          <div className="relative z-10 w-full">
-            <ShowLogo />
+    async function sync() {
+      if (typeof document === "undefined" || document.visibilityState === "visible") {
+        try {
+          const res = await fetch(
+            `/api/endgame?sessionId=${encodeURIComponent(sessionId!)}&slim=1&team=${teamNumber}`,
+            {
+              cache: "no-store",
+              headers: etagRef.current ? { "If-None-Match": etagRef.current } : {},
+            }
+          );
+          if (active && res.status === 200) {
+            etagRef.current = res.headers.get("ETag") || "";
+            setSnap((await res.json()) as SlimEndgameState);
+          }
+        } catch {
+          // Offline: retry cleanly on next tick
+        }
+      }
+      if (active) timer = setTimeout(sync, POLL_MS);
+    }
+
+    void sync();
+    const onVisible = () => {
+      if (document.visibilityState === "visible" && active) {
+        if (timer) clearTimeout(timer);
+        void sync();
+      }
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      active = false;
+      if (timer) clearTimeout(timer);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  }, [sessionId, teamNumber]);
+
+  const myCard = snap.m ? cards.find((c) => c.id === snap.m) || null : null;
+  const myRevealed = snap.r === 1 && Boolean(myCard);
+  const screenCard = snap.c ? cards.find((c) => c.id === snap.c) || null : null;
+  const showScreenCard =
+    snap.s !== "idle" && snap.s !== "trailer" && snap.s !== "finale" && Boolean(screenCard);
+
+  const returnToPlayer =
+    typeof window !== "undefined"
+      ? `${window.location.origin}/player?code=${encodeURIComponent(sessionId || "")}`
+      : `/player?code=${encodeURIComponent(sessionId || "")}`;
+
+  const photoAppHref = buildUniversalPhotoAppUrl({
+    sessionId: sessionId || "",
+    playerName,
+    teamNumber,
+    returnUrl: returnToPlayer,
+    returnLabel: "Terug naar Ranking",
+  });
+
+  const renderCardBox = (card: (typeof cards)[number], showTeamPill: boolean) => (
+    <div className="w-full max-w-[275px] rounded-2xl border-2 border-amber-400/80 bg-[#0f1d4a] overflow-hidden shadow-[0_0_28px_rgba(245,158,11,0.35)]">
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src={card.image} alt={card.name} className="w-full aspect-square object-cover" />
+      {showTeamPill && snap.t > 0 && (
+        <div className="p-3 bg-[#070f29]/95 border-t border-white/15">
+          <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-[#0f1d4a] border border-white/40 text-sm font-bold text-[#fbf4dc]">
+            <span
+              className="w-5 h-5 rounded-full grid place-items-center font-black text-xs text-[#070f29]"
+              style={{ backgroundColor: TEAM_BADGE_COLORS[snap.t] || "#ffd76a" }}
+            >
+              {snap.t}
+            </span>
+            <span>Gekozen voor {snap.n || `Team ${snap.t}`}</span>
           </div>
         </div>
+      )}
+    </div>
+  );
 
-        <div className="flex-1 w-full max-w-sm mx-auto px-4 py-8 flex flex-col items-center justify-center text-center z-10 animate-fadeIn">
-          <div className="w-20 h-20 rounded-full bg-gradient-to-tr from-orange-500 to-amber-400 flex items-center justify-center text-4xl shadow-[0_0_35px_rgba(var(--show-highlight-rgb),0.6)] mb-4">
-            🏆
-          </div>
-          <h2
-            className="text-white text-3xl font-bold uppercase tracking-wider mb-2"
-            style={{ fontFamily: 'var(--show-font-display)' }}
-          >
-            Bedankt voor het spelen!
-          </h2>
-          <p className="text-orange-200 text-base mb-3 font-medium">
-            Vond je het leuk?
-          </p>
+  return (
+    <div
+      className="min-h-screen w-full flex flex-col justify-between text-white select-none overflow-x-hidden"
+      style={{
+        fontFamily: '"Barlow Semi Condensed", sans-serif',
+        background: "linear-gradient(145deg, #070f29 0%, #141f52 50%, #1d0d36 100%)",
+      }}
+    >
+      {/* Header Band */}
+      <div className="relative w-full min-h-[92px] py-2.5 shrink-0 overflow-hidden shadow-lg flex items-center justify-center">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src="/assets/band.webp"
+          alt="Ranking Header"
+          className="absolute inset-0 w-full h-full object-cover object-center"
+        />
+        <div className="absolute inset-0 bg-black/20" />
+        <div className="relative z-10 w-full">
+          <ShowLogo />
+        </div>
+      </div>
 
-          <a
-            href="https://g.page/r/CUozJqhWiBhhEAE/review"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="w-full py-3.5 px-6 rounded-full bg-gradient-to-r from-amber-500 via-orange-500 to-amber-500 text-white font-black border-2 border-white shadow-xl flex items-center justify-center gap-2 active:scale-95 hover:brightness-110 transition-all text-lg mb-4 drop-shadow-md"
-            style={{ fontFamily: '"Barlow Semi Condensed", sans-serif' }}
-          >
-            <span>⭐ Ik geef VEUL sterren! ⭐</span>
-          </a>
+      {/* Main Content */}
+      <div className="flex-1 w-full max-w-sm mx-auto px-5 py-6 flex flex-col items-center justify-center text-center gap-4">
+        <div className="text-xs tracking-[0.24em] uppercase text-[#ffd76a] font-bold">
+          De Finale · Laatste Kaarten
+        </div>
 
-          <div className="w-full flex flex-col items-center text-center">
+        {snap.s === "finale" ? (
+          <div className="w-full rounded-3xl border-2 border-[#ffd76a]/80 bg-[#0f1d4ae6] p-6 space-y-4 shadow-[0_12px_36px_rgba(0,0,0,0.55)]">
+            <div className="text-4xl">🏆</div>
+            <h2 className="text-3xl font-extrabold uppercase tracking-wide text-[#ffd76a] leading-tight">
+              Bedankt voor het spelen!
+            </h2>
+            <p className="text-base leading-snug text-[#fbf4dc]">
+              Vond je de show leuk? Geef ons een mooie beoordeling met sterren — daar help je ons enorm mee!
+            </p>
             <a
-              href={`https://www.pinkmilk.eu/phone/media.html?showId=${encodeURIComponent(sessionId || '')}${playerName && playerName !== 'Speler' ? `&playerName=${encodeURIComponent(playerName)}` : ''}${teamNumber ? `&team=${encodeURIComponent(teamNumber)}` : ''}`}
+              href={REVIEW_URL}
               target="_blank"
               rel="noopener noreferrer"
-              className="w-full py-3.5 px-6 rounded-full bg-[#0A1752] text-white font-bold border-2 border-white shadow-xl flex items-center justify-center gap-2 active:scale-95 hover:bg-[#08134A] transition-all text-lg"
-              style={{ fontFamily: '"Barlow Semi Condensed", sans-serif' }}
+              className="flex items-center justify-center gap-2 w-full py-3.5 px-5 rounded-2xl bg-gradient-to-b from-[#ffe08a] via-[#ffd76a] to-[#f2b84b] border-2 border-white shadow-xl text-[#070f29] font-black text-lg tracking-wider uppercase active:scale-95 transition"
             >
-              <span>Photo App{teamNumber ? ` [ Team ${teamNumber} ]` : ''}</span>
-              <svg className="w-5 h-5 text-white/80" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" />
-              </svg>
+              <span>★★★★★</span>
+              <span>Ik geef VEUL sterren!</span>
             </a>
-            <div className="mt-2.5 text-white/90 text-sm font-semibold leading-snug drop-shadow" style={{ fontFamily: '"Barlow Semi Condensed", sans-serif' }}>
-              Deel je mooiste foto&apos;s en filmpjes!
+
+            {!snap.p && (
+              <div className="pt-2 border-t border-white/15 space-y-2">
+                <a
+                  href={photoAppHref}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="flex items-center justify-center gap-2 w-full py-3 px-5 rounded-2xl bg-[#0A1752] hover:bg-[#08134A] text-white font-bold border-2 border-white shadow-lg text-base active:scale-95 transition"
+                >
+                  <span>📸 Photo App{teamNumber ? ` [ Team ${teamNumber} ]` : ""}</span>
+                </a>
+                <p className="text-xs text-amber-200 font-semibold">
+                  Deel je leukste foto&apos;s en filmpjes van vandaag!
+                </p>
+              </div>
+            )}
+          </div>
+        ) : showScreenCard && screenCard ? (
+          renderCardBox(screenCard, true)
+        ) : myRevealed && myCard ? (
+          renderCardBox(myCard, false)
+        ) : (
+          <div className="w-full max-w-xs rounded-2xl border-2 border-white/20 bg-[#0f1d4acc] p-6 space-y-3 shadow-xl">
+            <div className="text-2xl font-bold leading-tight text-[#fbf4dc]">
+              {myCard ? "Jullie kaart ligt vast!" : "Kijk op het grote scherm!"}
             </div>
-            <div className="text-yellow-300 text-xs font-bold drop-shadow tracking-wide mt-0.5" style={{ fontFamily: '"Barlow Semi Condensed", sans-serif' }}>
-              [ vooral van de quizmaster want die tellen dubbel ]
-            </div>
+            <p className="text-base text-white/80">
+              {myCard
+                ? "Wacht tot de quizmaster jullie Finale-kaart op het grote scherm onthult."
+                : "De quizmaster verdeelt en onthult nu de Finale-kaarten op het grote scherm."}
+            </p>
           </div>
-        </div>
+        )}
 
-        <div className="w-full py-3 px-4 text-center text-xs text-gray-500 border-t border-white/5 flex-shrink-0">
-          Ranking De Finale{teamNumber ? ` · Team ${teamNumber}` : ''}{playerName && playerName !== 'Speler' ? ` (${playerName})` : ''}
-        </div>
+        {snap.sc !== null && teamNumber > 0 && (
+          <div className="text-base text-white/90 font-semibold">
+            Team {teamNumber}: <span className="font-black text-xl text-[#ffd76a]">🪙 {snap.sc}</span>
+          </div>
+        )}
       </div>
-    );
-  }
 
-  // 2. When a card is chosen: show ONLY the card on the phone! (No heading, no info, smooth fade-in)
-  // Active during 'paused' (chosen, unrevealed), 'playing' (revealing), 'finished' (revealed)
-  const isCardActive = !!activeCard && (state.playbackState === 'paused' || state.playbackState === 'playing' || state.playbackState === 'finished');
-
-  if (isCardActive && activeCard) {
-    return (
-      <div
-        className="min-h-screen w-full flex flex-col justify-between text-white select-none overflow-x-hidden"
-        style={{
-          fontFamily: 'Barlow Semi Condensed, sans-serif',
-          background: 'linear-gradient(135deg, #07060a 0%, #150a24 50%, #0d080c 100%)',
-          color: '#ffffff'
-        }}
-      >
-        {/* Header Band */}
-        <div className="relative w-full min-h-[85px] py-2 flex-shrink-0 overflow-hidden shadow-lg flex items-center justify-center">
-          <img
-            src="/assets/band.webp"
-            alt="Ranking Header"
-            className="absolute inset-0 w-full h-full object-cover object-center"
-          />
-          <div className="absolute inset-0 bg-black/20" />
-          <div className="relative z-10 w-full">
-            <ShowLogo />
-          </div>
-        </div>
-
-        {/* Card Content Container - ONLY THE CARD IMAGE, NO HEADING, NO INFO, SMOOTH FADE IN */}
-        <div className="flex-1 w-full max-w-sm mx-auto px-6 py-6 flex items-center justify-center text-center z-10">
-          <div
-            className="relative rounded-2xl overflow-hidden border-2 border-orange-500/80 shadow-[0_0_40px_rgba(var(--show-glow-rgb),0.45)] w-full max-w-[290px] aspect-square animate-card-fade-in"
-            style={{
-              background: 'rgba(20, 15, 30, 0.95)',
-              backdropFilter: 'blur(10px)'
-            }}
-          >
-            <img
-              src={activeCard.image}
-              alt={activeCard.name}
-              className="w-full h-full object-cover select-none"
-            />
-          </div>
-        </div>
-
-        {/* Footer */}
-        <div className="w-full py-2.5 px-4 text-center text-xs text-gray-500 border-t border-white/5 flex-shrink-0">
-          Ranking De Finale{teamNumber ? ` · Team ${teamNumber}` : ''}{playerName && playerName !== 'Speler' ? ` (${playerName})` : ''}
-        </div>
+      {/* Footer */}
+      <div className="w-full py-2.5 px-4 text-center text-xs text-white/50 border-t border-white/10 shrink-0">
+        Ranking De Finale{teamNumber ? ` · Team ${teamNumber}` : ""}
+        {playerName ? ` (${playerName})` : ""}
       </div>
-    );
-  }
-
-  // 3. Grid / Trailer / Default: Card is taken away, back to "Kijk naar het grote scherm"
-  return (
-    <TrailerTitleCard
-      title="Fnuikende Finale"
-      subtitle="Kijk naar het grote scherm"
-      fase="20/01"
-      teamNumber={teamNumber}
-      playerName={playerName}
-    />
+    </div>
   );
 };
 

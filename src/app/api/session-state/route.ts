@@ -1,65 +1,117 @@
 import { NextResponse } from 'next/server';
 import { getServerPocketBase } from '@/lib/pbServer';
-import { sessionCacheMatches } from '@/lib/sessionCache.mjs';
+import {
+  getCachedSession,
+  setCachedSession,
+  invalidateSessionCache,
+} from '@/lib/sessionCache.mjs';
+import { getLatestAudienceSession } from '@/show/rehearsal.mjs';
+import { withSessionMutation, addTeamLeaderVote } from '@/lib/sessionMutation.mjs';
+import { extractCueVersion, stampHeadingsWithCueVersion } from '@/lib/cueSync.mjs';
+import { buildCompactPhoneSession } from '@/lib/phonePayload.mjs';
+import { extractClientIp, noteRequest, notePbCall, noteWriteFailure } from '@/lib/serverMetrics';
+import {
+  resetEndgameSession,
+  createEmptyEndgameSession,
+  syncEndgameSessionFromRecord,
+} from '@/lib/endgameSession';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
 export const fetchCache = 'force-no-store';
 
-// ── Server-side cache (1.5s TTL) ──────────────────────────────────────────────
-let cachedSession: { data: Record<string, unknown>; ts: number; id: string; isLatest?: boolean } | null = null;
+// ── Server-side cache (1.5s TTL, shared across vote routes) ──────────────────
 const CACHE_TTL = 1500;
 
 /**
  * GET /api/session-state?id=<sessionId>
- * Returns full session record, cached server-side for 1s.
+ * Returns full session record, cached server-side for 1.5s.
  */
 export async function GET(req: Request) {
-  const sessionId = new URL(req.url).searchParams.get('id');
-  try {
+  const startedAt = Date.now();
+  const url = new URL(req.url);
+  const sessionId = url.searchParams.get('id');
+  const view = url.searchParams.get('view');
+  const clientId = url.searchParams.get('c');
+  const netHint = url.searchParams.get('net');
+  const clientIp = extractClientIp(req.headers);
+  const clientEtag = url.searchParams.get('v') || req.headers.get('if-none-match');
+  const playerId = url.searchParams.get('pid') || '';
+  const playerName = url.searchParams.get('pname') || '';
+  const includeRoster = url.searchParams.get('roster') !== '0';
 
+  const respondRecord = (record: Record<string, unknown>, stale = false) => {
+    if (view === 'phone') {
+      const compact = buildCompactPhoneSession(record, { playerId, playerName, includeRoster });
+      if (!stale && compact && clientEtag && clientEtag === compact.etag) {
+        noteRequest('phone-poll', Date.now() - startedAt, 304, clientId, netHint, clientIp);
+        return new Response(null, {
+          status: 304,
+          headers: {
+            ETag: compact.etag,
+            'Cache-Control': 'no-store',
+          },
+        });
+      }
+      noteRequest('phone-poll', Date.now() - startedAt, 200, clientId, netHint, clientIp);
+      return NextResponse.json(
+        {
+          success: true,
+          cueVersion: compact?.cueVersion ?? 0,
+          etag: compact?.etag,
+          ...(stale ? { stale: true } : {}),
+          session: compact?.session ?? record,
+        },
+        {
+          headers: {
+            ...(compact?.etag ? { ETag: compact.etag } : {}),
+            'Cache-Control': 'no-store',
+          },
+        }
+      );
+    }
+
+    noteRequest('session-get', Date.now() - startedAt, 200, clientId);
+    return NextResponse.json({
+      success: true,
+      cueVersion: extractCueVersion(record),
+      ...(stale ? { stale: true } : {}),
+      session: record,
+    });
+  };
+
+  try {
     if (!sessionId) {
       return NextResponse.json({ error: 'Missing id' }, { status: 400 });
     }
 
-    // Return cached if fresh
-    if (cachedSession && sessionCacheMatches(cachedSession, sessionId) && Date.now() - cachedSession.ts < CACHE_TTL) {
-      return NextResponse.json({ success: true, session: cachedSession.data });
+    const freshCached = getCachedSession(sessionId, CACHE_TTL, false);
+    if (freshCached) {
+      return respondRecord(freshCached.data as Record<string, unknown>, false);
     }
 
+    const pbStart = Date.now();
     const pb = await getServerPocketBase();
     let record;
 
     if (sessionId === 'latest') {
-      // Priority-based: find the session with priority=1 first
-      let records;
-      try {
-        records = await pb.collection('ranking').getList(1, 1, { filter: 'priority = 1', sort: '-updated', $autoCancel: false });
-      } catch {
-        // priority field may not exist yet — ignore
-        records = { items: [] };
-      }
-      if (!records.items.length) {
-        // Fallback: most recently updated
-        records = await pb.collection('ranking').getList(1, 1, { sort: '-updated', $autoCancel: false });
-      }
-      record = records.items[0];
+      record = await getLatestAudienceSession(pb.collection('ranking'));
       if (!record) return NextResponse.json({ error: 'No active session' }, { status: 404 });
     } else {
       record = await pb.collection('ranking').getOne(sessionId, { $autoCancel: false });
     }
+    notePbCall(Date.now() - pbStart, true);
 
-    cachedSession = {
-      data: record as unknown as Record<string, unknown>,
-      ts: Date.now(),
-      id: record.id,
-      isLatest: sessionId === 'latest'
-    };
-    return NextResponse.json({ success: true, session: record });
+    setCachedSession(record.id, record as unknown as Record<string, unknown>, {
+      isLatest: sessionId === 'latest',
+    });
+    return respondRecord(record as unknown as Record<string, unknown>, false);
   } catch (error) {
+    notePbCall(Date.now() - startedAt, false);
     console.error('[session-state] GET Error:', error);
-    if (cachedSession && sessionCacheMatches(cachedSession, sessionId)) {
-      return NextResponse.json({ success: true, session: cachedSession.data, stale: true });
+    const staleCached = getCachedSession(sessionId, CACHE_TTL, true);
+    if (staleCached) {
+      return respondRecord(staleCached.data as Record<string, unknown>, true);
     }
     return NextResponse.json({ error: 'Failed to get session' }, { status: 500 });
   }
@@ -83,21 +135,21 @@ export async function PATCH(req: Request) {
     const pb = await getServerPocketBase();
 
     if (id === 'latest') {
-      let records;
-      try {
-        records = await pb.collection('ranking').getList(1, 1, { filter: 'priority = 1', sort: '-updated', $autoCancel: false });
-      } catch {
-        records = { items: [] };
-      }
-      if (!records.items.length) {
-        records = await pb.collection('ranking').getList(1, 1, { sort: '-updated', $autoCancel: false });
-      }
-      if (!records.items[0]) {
-        return NextResponse.json({ error: 'No active session' }, { status: 404 });
-      }
-      id = records.items[0].id;
+      const record = await getLatestAudienceSession(pb.collection('ranking'));
+      if (!record) return NextResponse.json({ error: 'No active session' }, { status: 404 });
+      id = record.id;
     }
 
+    return await withSessionMutation(id, async () => {
+    if (body.action === 'vote_teamleader') {
+      const current = await pb.collection('ranking').getOne(id, { $autoCancel: false });
+      let teamleaders;
+      try { teamleaders = addTeamLeaderVote(current, body); }
+      catch { return NextResponse.json({ error: 'Ongeldige teamleiderstem.' }, { status: 400 }); }
+      const session = await pb.collection('ranking').update(id, { teamleaders }, { $autoCancel: false });
+      invalidateSessionCache(id);
+      return NextResponse.json({ success: true, session });
+    }
     // Specific action: A player claims/joins on their phone
     if (body.action === 'join_player' && body.playerName) {
       const current = await pb.collection('ranking').getOne(id, { $autoCancel: false });
@@ -110,7 +162,7 @@ export async function PATCH(req: Request) {
       if (!existing.includes(body.playerName)) {
         existing.push(body.playerName);
         const updated = await pb.collection('ranking').update(id, { joined_players: existing }, { $autoCancel: false });
-        cachedSession = null;
+        invalidateSessionCache(id);
         console.log(`[session-state] Player joined: "${body.playerName}", total joined: ${existing.length}`);
         return NextResponse.json({ success: true, session: updated });
       }
@@ -119,13 +171,14 @@ export async function PATCH(req: Request) {
 
     // Specific action: Reset all joined players and game data (e.g. on 01/01 / new run)
     if (body.action === 'reset_joined_players') {
+      const freshEndgame = resetEndgameSession(id, 'trailer');
       const resetPayload: Record<string, unknown> = {
         joined_players: [],
         teamleaders: {},
         top3_state: {},
         top10_state: {},
         krakende_state: {},
-        endgame_state: { selectedCard: null, playbackState: 'trailer', usedCards: [], teamSelections: {} },
+        endgame_state: freshEndgame,
         ...(body.data || {})
       };
       const updated = await pb.collection('ranking').update(id, resetPayload, { $autoCancel: false });
@@ -143,21 +196,49 @@ export async function PATCH(req: Request) {
         console.warn('[session-state] Error clearing zitten_votes:', err);
       }
 
-      cachedSession = null;
+      invalidateSessionCache(id);
       console.log('[session-state] Reset game data (joined_players, teamleaders, module states, zitten_votes)');
       return NextResponse.json({ success: true, session: updated });
     }
 
-    const data = body.data as Record<string, unknown>;
-    if (!data) {
+    const data = { ...(body.data as Record<string, unknown>) };
+    if (!body.data) {
       return NextResponse.json({ error: 'Missing data' }, { status: 400 });
     }
+
+    const currentRecord = await pb.collection('ranking').getOne(id, { $autoCancel: false });
+    const currentCueVersion = extractCueVersion(currentRecord);
+    const incomingCueVersion =
+      typeof body.cueVersion === 'number' && Number.isFinite(body.cueVersion)
+        ? body.cueVersion
+        : undefined;
+
+    // Reject out-of-order / lower cueVersion writes so late retries never revert a newer phase or reopen a closed vote
+    if (incomingCueVersion !== undefined && incomingCueVersion < currentCueVersion) {
+      return NextResponse.json({
+        success: true,
+        ignoredStaleCue: true,
+        cueVersion: currentCueVersion,
+        session: currentRecord,
+      });
+    }
+
+    const nextCueVersion =
+      incomingCueVersion !== undefined
+        ? Math.max(incomingCueVersion, currentCueVersion)
+        : currentCueVersion + 1;
+
+    data.headings = stampHeadingsWithCueVersion(
+      data.headings !== undefined ? data.headings : currentRecord.headings,
+      nextCueVersion,
+      typeof body.cueTs === 'number' ? body.cueTs : Date.now()
+    );
 
     // Automatically reset joined_players when entering 01/01
     if (data.current_fase === '01/01') {
       data.joined_players = [];
       data.teamleaders = {};
-      data.endgame_state = { selectedCard: null, playbackState: 'grid', usedCards: [], teamSelections: {} };
+      data.endgame_state = createEmptyEndgameSession('trailer');
     }
 
     // Automatically delete counter data on each new slide in Zitten & Staan (07/*)
@@ -176,20 +257,25 @@ export async function PATCH(req: Request) {
       }
     }
 
-    console.log('[session-state] PATCH input:', id, JSON.stringify(data));
+    console.log('[session-state] PATCH input:', id, `v${nextCueVersion}`, JSON.stringify(data));
 
     const updated = await pb.collection('ranking').update(id, data, { $autoCancel: false });
 
-    // Write-through cache: immediately update RAM cache with the fresh record
-    cachedSession = {
-      data: updated as unknown as Record<string, unknown>,
-      ts: Date.now(),
-      id,
-      isLatest: true,
-    };
+    if (data.endgame_state !== undefined) {
+      syncEndgameSessionFromRecord(id, data.endgame_state);
+    }
 
-    return NextResponse.json({ success: true, session: updated });
+    // Write-through cache: immediately update shared RAM cache with the fresh record
+    setCachedSession(id, updated as unknown as Record<string, unknown>, { isLatest: false });
+
+    return NextResponse.json({
+      success: true,
+      cueVersion: nextCueVersion,
+      session: updated,
+    });
+    });
   } catch (error) {
+    noteWriteFailure();
     console.error('[session-state] PATCH Error:', error);
     return NextResponse.json({ error: 'Failed to update session', detail: String(error) }, { status: 500 });
   }

@@ -3,6 +3,7 @@ import { DEFAULT_POSITIVE_TRAITS, getTraitsForVariant } from './defaults';
 import { getShowVariant } from '@/show/variants';
 import { rankingService } from '@/lib/pocketbase';
 import { broadcastSessionPatch } from '@/lib/localDisplaySync';
+import { nextSessionCueVersion } from '@/lib/cueSync.mjs';
 
 export const getInitialState = (variant?: string | null): KrakendeState => {
   const resolved = getShowVariant(variant).id;
@@ -255,13 +256,28 @@ export const updateState = async (sessionId: string, updater: (current: Krakende
       // 3. Apply changes via updater function
       const newState = updater(current);
 
-      // 4. Save to top-level krakende_state field and broadcast immediately to Display
-      broadcastSessionPatch(sessionId, {
-        krakende_state: JSON.stringify(newState),
+      // 4. Save via /api/session-state with monotonic cueVersion and broadcast immediately to Display
+      const cueVersion = nextSessionCueVersion(sessionId);
+      const serialized = JSON.stringify(newState);
+      broadcastSessionPatch(
+        sessionId,
+        { krakende_state: serialized },
+        cueVersion
+      );
+      const res = await fetch('/api/session-state', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          id: sessionId,
+          cueVersion,
+          data: { krakende_state: serialized },
+        }),
       });
-      await rankingService.updateSession(sessionId, {
-        krakende_state: JSON.stringify(newState),
-      });
+      if (!res.ok) {
+        await rankingService.updateSession(sessionId, {
+          krakende_state: serialized,
+        });
+      }
 
       return newState;
     } catch (err: unknown) {

@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useRef } from 'react';
 import { KrakendeState } from '@/modules/krakende-karakters/types';
+import { resolveDisplayMedia, useDisplayMediaOrigin } from '@/lib/displayMedia';
 
 interface KrakendeDisplayProps {
   state: KrakendeState;
@@ -29,7 +30,7 @@ const SFX_LIST = [
 
 function playKeynoteSound(idx: number) {
   try {
-    const src = SFX_LIST[idx % SFX_LIST.length];
+    const src = resolveDisplayMedia(SFX_LIST[idx % SFX_LIST.length]);
     const audio = new Audio(src);
     audio.volume = 0.7;
     audio.play().catch(() => {});
@@ -49,6 +50,7 @@ function generateRandomOrder(length: number): number[] {
 }
 
 export default function KrakendeDisplay({ state, allPlayerNames = [], sessionId }: KrakendeDisplayProps) {
+  const mediaOrigin = useDisplayMediaOrigin();
   // Inject keyframe animation once
   useEffect(() => {
     if (document.getElementById('krakende-kf')) return;
@@ -114,7 +116,7 @@ export default function KrakendeDisplay({ state, allPlayerNames = [], sessionId 
 
       // Play intro sound if positive
       try {
-        const intro = new Audio('/sfx/krakende/Agile_Funk_Synth_Lead.m4a');
+        const intro = new Audio(resolveDisplayMedia('/sfx/krakende/Agile_Funk_Synth_Lead.m4a', mediaOrigin));
         intro.volume = 0.5;
         intro.play().catch(() => {});
       } catch {

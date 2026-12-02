@@ -2,6 +2,8 @@
  * Shared cinematic sound effects for game reveals (Top 3, Top 10, etc.)
  */
 
+import { resolveDisplayMedia } from './displayMedia';
+
 /* ──────── Cinematic Riser Sound during Results Reveal ──────── */
 export function playRiserSound(customDuration?: number) {
   if (typeof window === 'undefined') return;
@@ -68,7 +70,7 @@ export function playRiserSound(customDuration?: number) {
     // 1. Audio sample trigger
     setTimeout(() => {
       try {
-        const audio = new Audio('/sfx/tjing.wav');
+        const audio = new Audio(resolveDisplayMedia('/sfx/tjing.wav'));
         audio.volume = 0.9;
         audio.play().catch(() => {});
       } catch {}

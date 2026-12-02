@@ -55,16 +55,20 @@ const PlayerView: React.FC<FaseCommonProps> = ({ sessionId, moduleStateJson, onM
       allPlayerNames={allPlayerNames}
       faseKey={faseKey}
       onVote={async (chosenPlayerId, chosenPlayerName) => {
-        const newState = await top3Logic.submitVote(
+        const ack = await top3Logic.submitVoteAck(
           sessionId,
           state,
           playerInfo.playerId,
           playerInfo.playerName,
           playerInfo.teamNumber,
           chosenPlayerId,
-          chosenPlayerName
+          chosenPlayerName,
+          faseKey
         );
-        onModuleStateJson?.(JSON.stringify(newState));
+        if (ack.state) {
+          onModuleStateJson?.(JSON.stringify(ack.state));
+        }
+        return { ok: ack.ok, closed: ack.closed, error: ack.error };
       }}
     />
   );
