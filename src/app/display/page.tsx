@@ -832,10 +832,10 @@ export default function DisplayPage() {
                                   isLeader
                                     ? 'bg-gradient-to-r from-[#f59e0b] via-[#fde047] to-[#f59e0b] text-[#0A1752] z-10 font-bold'
                                     : isCreepy
-                                    ? 'bg-gradient-to-r from-[#3b0764] via-[#581c87] to-[#3b0764] text-white'
+                                    ? 'bg-gradient-to-r from-[#1e0438] via-[#4c1d95] to-[#1e0438] text-white'
                                     : activeShowId === 'christmas'
-                                    ? 'bg-gradient-to-r from-[#0e2a6d] via-[#1d4ed8] to-[#0e2a6d] text-white'
-                                    : 'bg-gradient-to-r from-[#1e1b6e] via-[#4338ca] to-[#1e1b6e] text-white'
+                                    ? 'bg-gradient-to-r from-[#061233] via-[#173a8a] to-[#061233] text-white'
+                                    : 'bg-gradient-to-r from-[#0c0a36] via-[#312e81] to-[#0c0a36] text-white'
                                 }`}
                                 style={{
                                   fontFamily: 'Barlow Semi Condensed, sans-serif',

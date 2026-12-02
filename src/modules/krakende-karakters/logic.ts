@@ -34,10 +34,10 @@ export const getSessionVariant = async (sessionId: string): Promise<string> => {
   }
 };
 
-export const ensureKrakendeState = (raw: unknown): KrakendeState => {
-  if (!raw || typeof raw !== 'object') return getInitialState();
+export const ensureKrakendeState = (raw: unknown, preferredVariant?: string | null): KrakendeState => {
+  if (!raw || typeof raw !== 'object') return getInitialState(preferredVariant);
   const obj = raw as Partial<KrakendeState>;
-  const initial = getInitialState(obj.variant);
+  const initial = getInitialState(preferredVariant || obj.variant);
 
   const mergeWithDefaults = (list: unknown, defaults: typeof DEFAULT_POSITIVE_TRAITS) => {
     if (!Array.isArray(list) || list.length === 0) return defaults;

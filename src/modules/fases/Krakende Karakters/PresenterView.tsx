@@ -7,9 +7,9 @@ import { safeJsonParse } from '@/lib/jsonUtils';
 import { krakendeVoteService } from '@/lib/pocketbase';
 import KrakendePresenter from '@/components/krakende-karakters/KrakendePresenter';
 
-const PresenterView: React.FC<FaseCommonProps> = ({ sessionId, faseKey, moduleStateJson, onModuleStateJson, allPlayerNames = [] }) => {
+const PresenterView: React.FC<FaseCommonProps> = ({ sessionId, faseKey, showId, moduleStateJson, onModuleStateJson, allPlayerNames = [] }) => {
   const parsed = safeJsonParse(moduleStateJson);
-  const state: KrakendeState = krakendeLogic.ensureKrakendeState(parsed);
+  const state: KrakendeState = krakendeLogic.ensureKrakendeState(parsed, showId);
 
   // Auto-persist initial state to PB so display + phone can pick it up immediately.
   // Always reset when entering 13/02 (entry point) to clear stale state + votes.
@@ -21,7 +21,8 @@ const PresenterView: React.FC<FaseCommonProps> = ({ sessionId, faseKey, moduleSt
     const shouldReset = !moduleStateJson || faseKey === '13/02';
     if (shouldReset) {
       didInitForFase.current = faseKey;
-      krakendeLogic.getSessionVariant(sessionId)
+      const resolveVariant = showId ? Promise.resolve(showId) : krakendeLogic.getSessionVariant(sessionId);
+      resolveVariant
         .then((variant) => {
           const initial = krakendeLogic.getInitialState(variant);
           onModuleStateJson?.(JSON.stringify(initial));
@@ -32,7 +33,7 @@ const PresenterView: React.FC<FaseCommonProps> = ({ sessionId, faseKey, moduleSt
       // Clear votes from separate collection
       krakendeVoteService.clearVotes(sessionId).catch(() => {});
     }
-  }, [moduleStateJson, sessionId, faseKey, state.phase]);
+  }, [moduleStateJson, sessionId, faseKey, showId, state.phase]);
 
   // Sync global faseKey to internal phase — ONLY when faseKey changes
   // (not when state.phase changes from internal button presses)

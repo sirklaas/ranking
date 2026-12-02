@@ -7,7 +7,7 @@ import { safeJsonParse } from '@/lib/jsonUtils';
 import { krakendeVoteService } from '@/lib/pocketbase';
 import TrailerTitleCard from '@/components/common/TrailerTitleCard';
 
-const PlayerView: React.FC<FaseCommonProps> = ({ faseKey, sessionId, moduleStateJson, playerInfo }) => {
+const PlayerView: React.FC<FaseCommonProps> = ({ faseKey, sessionId, showId, moduleStateJson, playerInfo }) => {
   if (faseKey === '13/01') {
     return <TrailerTitleCard title="Krakende Karakters" fase="13/01" />;
   }
@@ -15,7 +15,7 @@ const PlayerView: React.FC<FaseCommonProps> = ({ faseKey, sessionId, moduleState
   if (!sessionId || !moduleStateJson || !playerInfo) return null;
 
   const parsed = safeJsonParse(moduleStateJson);
-  const state = krakendeLogic.ensureKrakendeState(parsed);
+  const state = krakendeLogic.ensureKrakendeState(parsed, showId);
 
   return (
     <KrakendePlayer
