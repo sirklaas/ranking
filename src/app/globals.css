@@ -119,6 +119,50 @@ video::-webkit-media-controls-overlay-play-button {
   }
 }
 
+/* Intro Display animated TV-studio stage background */
+@keyframes stageBlobA {
+  0%, 100% { transform: translate3d(-8%, -6%, 0) scale(1); }
+  33%      { transform: translate3d(14%, 10%, 0) scale(1.16); }
+  66%      { transform: translate3d(-4%, 16%, 0) scale(0.94); }
+}
+
+@keyframes stageBlobB {
+  0%, 100% { transform: translate3d(10%, 8%, 0) scale(1.05); }
+  38%      { transform: translate3d(-14%, -10%, 0) scale(0.92); }
+  72%      { transform: translate3d(6%, -14%, 0) scale(1.18); }
+}
+
+@keyframes stageBlobC {
+  0%, 100% { transform: translate3d(0%, 12%, 0) scale(0.96); }
+  50%      { transform: translate3d(-12%, -8%, 0) scale(1.14); }
+}
+
+@keyframes stageBeamSweep {
+  0%, 100% { transform: rotate(-18deg) translateX(-14%); opacity: 0.22; }
+  50%      { transform: rotate(14deg) translateX(14%); opacity: 0.42; }
+}
+
+@keyframes stageConicSpin {
+  from { transform: translate(-50%, -50%) rotate(0deg); }
+  to   { transform: translate(-50%, -50%) rotate(360deg); }
+}
+
+@keyframes stageFloatUp {
+  0%   { transform: translate3d(0, 110vh, 0) scale(0.75); opacity: 0; }
+  12%  { opacity: 0.75; }
+  50%  { transform: translate3d(24px, 50vh, 0) scale(1.05); opacity: 0.55; }
+  88%  { opacity: 0.65; }
+  100% { transform: translate3d(-18px, -12vh, 0) scale(0.85); opacity: 0; }
+}
+
+@keyframes stageSnowFall {
+  0%   { transform: translate3d(0, -10vh, 0); opacity: 0; }
+  10%  { opacity: 0.8; }
+  50%  { transform: translate3d(28px, 50vh, 0); opacity: 0.7; }
+  90%  { opacity: 0.65; }
+  100% { transform: translate3d(-22px, 110vh, 0); opacity: 0; }
+}
+
 .animate-popup-grow {
   animation: popupGrow 3s ease-out forwards;
 }

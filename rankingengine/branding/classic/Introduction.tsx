@@ -1,17 +1,23 @@
 'use client';
 
-import Image from 'next/image';
 import { useActiveShowPack } from '../../activeShow.ts';
 import { showMediaUrl } from '../../packs.ts';
 import { resolveDisplayMedia, useDisplayMediaOrigin } from '@/lib/displayMedia';
 
-// The original Ranking welcome band (logo, show name, QR code + plain-text join backup).
+// Deterministic floating bokeh / sparkle orbs so SSR & client match identically
+const STAGE_ORBS = Array.from({ length: 22 }, (_, i) => {
+  const left = ((i * 37 + 11) % 96) + 2;
+  const size = 8 + ((i * 19) % 26);
+  const duration = 11 + ((i * 7) % 12);
+  const delay = -((i * 2.3) % 16);
+  return { id: i, left, size, duration, delay };
+});
+
+// Original Ranking welcome band (logo, show name, universal QR) + rich moving TV-studio backdrop
 export default function ClassicIntroduction({
   showname,
   city,
   qrCodeUrl,
-  joinUrl,
-  shortCode,
 }: {
   showname: string;
   city: string;
@@ -21,13 +27,106 @@ export default function ClassicIntroduction({
 }) {
   const pack = useActiveShowPack();
   const mediaOrigin = useDisplayMediaOrigin();
-  const joinLabel = joinUrl ? joinUrl.replace(/^https?:\/\//i, '') : '';
+  const isChristmas = pack.id === 'christmas';
+
+  const blobA = isChristmas
+    ? 'radial-gradient(circle, rgba(220, 38, 80, 0.55) 0%, rgba(220, 38, 80, 0) 68%)'
+    : 'radial-gradient(circle, rgba(255, 45, 134, 0.58) 0%, rgba(255, 45, 134, 0) 68%)';
+  const blobB = isChristmas
+    ? 'radial-gradient(circle, rgba(250, 204, 21, 0.42) 0%, rgba(250, 204, 21, 0) 68%)'
+    : 'radial-gradient(circle, rgba(124, 58, 237, 0.62) 0%, rgba(124, 58, 237, 0) 68%)';
+  const blobC = isChristmas
+    ? 'radial-gradient(circle, rgba(30, 64, 175, 0.55) 0%, rgba(30, 64, 175, 0) 68%)'
+    : 'radial-gradient(circle, rgba(251, 191, 36, 0.36) 0%, rgba(251, 191, 36, 0) 68%)';
+
   return (
     <>
-      <div className="absolute inset-0 opacity-70 animate-pulse" style={{ background: pack.colors.background }}></div>
+      {/* Rich animated TV-studio stage background (no flashing) */}
+      <div className="absolute inset-0 overflow-hidden pointer-events-none" style={{ background: pack.colors.background }}>
+        {/* Slowly rotating subtle stage sunburst */}
+        <div
+          className="absolute top-1/2 left-1/2 w-[180vmax] h-[180vmax] opacity-25"
+          style={{
+            background: isChristmas
+              ? 'repeating-conic-gradient(from 0deg, rgba(255,215,106,0.18) 0deg 10deg, transparent 10deg 30deg)'
+              : 'repeating-conic-gradient(from 0deg, rgba(255,105,180,0.16) 0deg 10deg, transparent 10deg 30deg)',
+            animation: 'stageConicSpin 48s linear infinite',
+          }}
+        />
 
+        {/* Drifting aurora light clouds */}
+        <div
+          className="absolute -top-[20%] -left-[12%] w-[68vw] h-[68vw] rounded-full blur-3xl"
+          style={{ background: blobA, animation: 'stageBlobA 16s ease-in-out infinite' }}
+        />
+        <div
+          className="absolute -bottom-[24%] -right-[10%] w-[64vw] h-[64vw] rounded-full blur-3xl"
+          style={{ background: blobB, animation: 'stageBlobB 20s ease-in-out infinite' }}
+        />
+        <div
+          className="absolute top-[18%] left-[26%] w-[52vw] h-[52vw] rounded-full blur-3xl"
+          style={{ background: blobC, animation: 'stageBlobC 18s ease-in-out infinite' }}
+        />
+
+        {/* Sweeping diagonal studio light beams */}
+        <div
+          className="absolute -top-[35%] left-[12%] w-[28vw] h-[160vh] blur-2xl"
+          style={{
+            background: isChristmas
+              ? 'linear-gradient(180deg, rgba(255,215,106,0.28) 0%, rgba(255,215,106,0) 75%)'
+              : 'linear-gradient(180deg, rgba(255,255,255,0.22) 0%, rgba(255,45,134,0) 75%)',
+            transformOrigin: 'top center',
+            animation: 'stageBeamSweep 14s ease-in-out infinite',
+          }}
+        />
+        <div
+          className="absolute -top-[35%] right-[14%] w-[26vw] h-[160vh] blur-2xl"
+          style={{
+            background: isChristmas
+              ? 'linear-gradient(180deg, rgba(255,255,255,0.22) 0%, rgba(220,38,80,0) 75%)'
+              : 'linear-gradient(180deg, rgba(168,85,247,0.28) 0%, rgba(168,85,247,0) 75%)',
+            transformOrigin: 'top center',
+            animation: 'stageBeamSweep 17s ease-in-out infinite reverse',
+          }}
+        />
+
+        {/* Floating luminous bokeh orbs / winter starlight */}
+        {STAGE_ORBS.map((orb) => {
+          const isWarm = orb.id % 3 === 0;
+          const isSnow = isChristmas && orb.id % 2 === 1;
+          return (
+            <span
+              key={orb.id}
+              className="absolute rounded-full"
+              style={{
+                left: `${orb.left}%`,
+                top: 0,
+                width: `${isSnow ? Math.max(5, Math.round(orb.size * 0.42)) : orb.size}px`,
+                height: `${isSnow ? Math.max(5, Math.round(orb.size * 0.42)) : orb.size}px`,
+                background: isSnow
+                  ? 'radial-gradient(circle, rgba(255,255,255,0.95) 0%, rgba(255,255,255,0) 72%)'
+                  : isWarm
+                  ? 'radial-gradient(circle, rgba(255,215,106,0.85) 0%, rgba(255,215,106,0) 70%)'
+                  : 'radial-gradient(circle, rgba(255,140,210,0.75) 0%, rgba(255,140,210,0) 70%)',
+                filter: isSnow ? 'blur(0.5px)' : 'blur(2px)',
+                animation: `${isSnow ? 'stageSnowFall' : 'stageFloatUp'} ${orb.duration}s linear ${orb.delay}s infinite`,
+              }}
+            />
+          );
+        })}
+
+        {/* Soft edge vignette so team columns stay crisp and readable */}
+        <div
+          className="absolute inset-0"
+          style={{
+            background: 'radial-gradient(ellipse at center, transparent 52%, rgba(0,0,0,0.48) 100%)',
+          }}
+        />
+      </div>
+
+      {/* Header Band */}
       <div
-        className="relative z-10 w-full h-32 bg-cover bg-center bg-no-repeat flex items-center justify-between px-6"
+        className="relative z-10 w-full h-36 bg-cover bg-center bg-no-repeat flex items-center justify-between px-6"
         style={{ backgroundImage: 'url(/assets/band.webp)', marginTop: '10px' }}
       >
         <div className="flex items-center">
@@ -51,23 +150,16 @@ export default function ClassicIntroduction({
           </p>
         </div>
 
-        <div className="flex items-center gap-2.5 z-20">
-          {(shortCode || joinLabel) && (
-            <div className="hidden lg:flex flex-col items-end text-right bg-black/65 backdrop-blur-sm px-3 py-1.5 rounded-lg border border-white/25 text-white">
-              <span className="text-[10px] uppercase tracking-widest text-amber-300 font-bold">Scan of ga naar</span>
-              {joinLabel && <span className="text-xs font-mono text-white/95">{joinLabel}</span>}
-              {shortCode && <span className="text-sm font-mono font-extrabold text-amber-300">Code: {shortCode}</span>}
-            </div>
-          )}
-          <div className="bg-white p-2 rounded-lg shadow-lg">
-            {qrCodeUrl ? (
-              <Image src={qrCodeUrl} alt="Join Game QR Code" width={112} height={112} className="w-28 h-28" unoptimized />
-            ) : (
-              <div className="w-28 h-28 grid place-items-center text-xs font-mono font-bold text-black text-center px-1">
-                {shortCode || 'Laden...'}
-              </div>
-            )}
-          </div>
+        {/* Universal QR Code filling the white frame cleanly */}
+        <div className="z-20 w-32 h-32 rounded-xl overflow-hidden bg-white shadow-[0_8px_24px_rgba(0,0,0,0.55)] shrink-0">
+          {qrCodeUrl ? (
+            /* eslint-disable-next-line @next/next/no-img-element */
+            <img
+              src={qrCodeUrl}
+              alt="Join Game QR Code"
+              className="w-full h-full object-cover scale-[1.12]"
+            />
+          ) : null}
         </div>
       </div>
     </>
