@@ -4,8 +4,28 @@
     {
       "name": "rankingnw-dev",
       "runtimeExecutable": "npm",
-      "runtimeArgs": ["run", "dev", "--", "-p", "3005"],
+      "runtimeArgs": [
+        "run",
+        "dev",
+        "--",
+        "-p",
+        "3005"
+      ],
       "port": 3005
+    },
+    {
+      "name": "pub-next",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "--prefix",
+        "/Users/mac/GitHubLocal/pub",
+        "run",
+        "dev",
+        "--",
+        "-p",
+        "3015"
+      ],
+      "port": 3015
     }
   ]
 }

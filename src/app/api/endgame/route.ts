@@ -11,6 +11,7 @@ import {
 } from '@/lib/endgameSession';
 import { createSessionSnapshot } from '@/lib/snapshots';
 import { withSessionMutation } from '@/lib/sessionMutation.mjs';
+import { createEndgameMetaResolver } from '@/lib/endgameMeta.mjs';
 import { getFinaleCards, showIdFromHeadings } from '../../../../rankingengine/packs.ts';
 
 export const dynamic = 'force-dynamic';
@@ -26,41 +27,22 @@ interface SessionMeta {
   photoAppDisabled: boolean;
 }
 
-const metaCache = new Map<string, { at: number; meta: SessionMeta }>();
-
-async function getSessionMeta(sessionId: string): Promise<SessionMeta> {
-  const hit = metaCache.get(sessionId);
-  if (hit && Date.now() - hit.at < 3000) return hit.meta;
-
-  const fallback: SessionMeta = {
-    showId: 'standard',
-    showname: 'Ranking Show',
-    nrTeams: 4,
-    photocircle: '',
-    photoAppDisabled: false,
-  };
-
+const getSessionMeta: (sessionId: string) => Promise<SessionMeta> = createEndgameMetaResolver(async (sessionId: string) => {
+  const pb = await getServerPocketBase();
+  const rec = await pb.collection('ranking').getOne(sessionId, { $autoCancel: false });
+  let photoAppDisabled = false;
   try {
-    const pb = await getServerPocketBase();
-    const rec = await pb.collection('ranking').getOne(sessionId, { $autoCancel: false });
-    let photoAppDisabled = false;
-    try {
-      const h = typeof rec.headings === 'string' ? JSON.parse(rec.headings) : rec.headings;
-      photoAppDisabled = Boolean(h?._disablePhotoApp);
-    } catch {}
-    const meta: SessionMeta = {
-      showId: showIdFromHeadings(rec.headings),
-      showname: String(rec.showname || rec.gamename || 'Ranking Show'),
-      nrTeams: Math.max(1, Number(rec.nr_teams) || 4),
-      photocircle: String(rec.photocircle || ''),
-      photoAppDisabled,
-    };
-    metaCache.set(sessionId, { at: Date.now(), meta });
-    return meta;
-  } catch {
-    return fallback;
-  }
-}
+    const h = typeof rec.headings === 'string' ? JSON.parse(rec.headings) : rec.headings;
+    photoAppDisabled = Boolean(h?._disablePhotoApp);
+  } catch {}
+  return {
+    showId: showIdFromHeadings(rec.headings),
+    showname: String(rec.showname || rec.gamename || 'Ranking Show'),
+    nrTeams: Math.max(1, Number(rec.nr_teams) || 4),
+    photocircle: String(rec.photocircle || ''),
+    photoAppDisabled,
+  };
+});
 
 export async function GET(req: NextRequest) {
   const sessionId = (
@@ -74,7 +56,12 @@ export async function GET(req: NextRequest) {
   }
 
   const session = await loadEndgameSession(sessionId);
-  const meta = await getSessionMeta(sessionId);
+  let meta: SessionMeta;
+  try {
+    meta = await getSessionMeta(sessionId);
+  } catch {
+    return NextResponse.json({ error: 'Showgegevens tijdelijk niet beschikbaar. Probeer opnieuw.' }, { status: 503 });
+  }
 
   // ~100-byte slim phone endpoint with ETag / 304 Not Modified — NEVER leaks card outcomes before reveal!
   if (req.nextUrl.searchParams.get('slim') === '1') {
@@ -128,8 +115,16 @@ export async function POST(req: NextRequest) {
 
     return await withSessionMutation(`${sessionId}:endgame`, async () => {
       const session = await loadEndgameSession(sessionId);
-      const meta = await getSessionMeta(sessionId);
-      const packCards = getFinaleCards(body.showVariant || meta.showId);
+      let meta: SessionMeta;
+      try {
+        meta = await getSessionMeta(sessionId);
+      } catch {
+        return NextResponse.json({ error: 'Showgegevens tijdelijk niet beschikbaar. Probeer opnieuw.' }, { status: 503 });
+      }
+      if (body.showVariant && body.showVariant !== meta.showId) {
+        return NextResponse.json({ error: 'De geselecteerde show komt niet overeen met deze sessie. Vernieuw de pagina.' }, { status: 409 });
+      }
+      const packCards = getFinaleCards(meta.showId);
 
       const action = String(body.action || '');
 
@@ -155,7 +150,6 @@ export async function POST(req: NextRequest) {
         session.activeTeamNumber = 0;
         session.prevScores = {};
         const saved = saveEndgameSession(sessionId, session);
-        metaCache.delete(sessionId);
         return NextResponse.json({ ok: true, ...saved, nrTeams: meta.nrTeams });
       }
 
@@ -166,7 +160,6 @@ export async function POST(req: NextRequest) {
           console.warn('[api/endgame] Pre-reset snapshot failed:', snapErr);
         }
         const fresh = resetEndgameSession(sessionId, 'idle');
-        metaCache.delete(sessionId);
         return NextResponse.json({
           ok: true,
           ...fresh,

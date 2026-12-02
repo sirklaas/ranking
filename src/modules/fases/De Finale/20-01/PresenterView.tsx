@@ -31,6 +31,7 @@ const PresenterView: React.FC<FaseCommonProps> = ({ sessionId, showId }) => {
   const [muntenEnabled, setMuntenEnabled] = useState<boolean>(false);
   const [scores, setScores] = useState<Record<number, number>>({});
   const [nrTeams, setNrTeams] = useState<number>(4);
+  const [endgameError, setEndgameError] = useState<string | null>(null);
   const [busy, setBusy] = useState<boolean>(false);
 
   const trailerAudioRef = useRef<HTMLAudioElement | null>(null);
@@ -65,11 +66,13 @@ const PresenterView: React.FC<FaseCommonProps> = ({ sessionId, showId }) => {
   const loadEndgame = useCallback(() => {
     if (!sessionId) return;
     fetch(`/api/endgame?sessionId=${encodeURIComponent(sessionId)}`, { cache: "no-store" })
-      .then((r) => (r.ok ? r.json() : null))
-      .then((d) => {
-        if (d) applyAndBroadcast(d, false);
+      .then(async (r) => {
+        const d = await r.json();
+        if (!r.ok) throw new Error(d.error || "Finale tijdelijk niet beschikbaar.");
+        setEndgameError(null);
+        applyAndBroadcast(d, false);
       })
-      .catch(() => {});
+      .catch((error) => setEndgameError(error.message || "Verbinding met de finale verloren."));
   }, [sessionId, applyAndBroadcast]);
 
   useEffect(() => {
@@ -124,10 +127,15 @@ const PresenterView: React.FC<FaseCommonProps> = ({ sessionId, showId }) => {
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ sessionId, showVariant: showId, ...payload }),
         });
-        if (res.ok) {
-          const d = await res.json();
-          applyAndBroadcast(d, true);
+        const d = await res.json();
+        if (!res.ok) {
+          setEndgameError(d.error || "Finale tijdelijk niet beschikbaar. Probeer opnieuw.");
+          return;
         }
+        setEndgameError(null);
+        applyAndBroadcast(d, true);
+      } catch {
+        setEndgameError("Verbinding met de finale verloren. Probeer opnieuw.");
       } finally {
         setBusy(false);
       }
@@ -225,6 +233,7 @@ const PresenterView: React.FC<FaseCommonProps> = ({ sessionId, showId }) => {
       className="w-full h-full flex flex-col select-none overflow-hidden p-3 gap-2.5 bg-[#0b132e] text-white"
       style={{ fontFamily: '"Barlow Semi Condensed", sans-serif' }}
     >
+      {endgameError && <div role="alert" className="shrink-0 rounded bg-red-800 px-3 py-2 font-bold">{endgameError} <button type="button" className="underline" onClick={loadEndgame}>Opnieuw proberen</button></div>}
       <audio ref={trailerAudioRef} src={trailerUrl} preload="auto" />
 
       {/* Top instruction & action bar */}

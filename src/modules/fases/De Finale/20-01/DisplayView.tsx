@@ -88,7 +88,6 @@ const DisplayView: React.FC<FaseCommonProps> = ({ sessionId, showId }) => {
 
   const skipTrailer = useCallback(async () => {
     if (!sessionId) return;
-    setStage("idle");
     try {
       const res = await fetch("/api/endgame", {
         method: "POST",
