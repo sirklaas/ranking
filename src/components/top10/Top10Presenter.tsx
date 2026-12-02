@@ -81,16 +81,16 @@ export default function Top10Presenter({ sessionId, state, onStateChange }: Top1
   return (
     <div className="h-full w-full flex flex-col gap-3 min-h-0 overflow-hidden" style={{ fontFamily: 'Barlow Semi Condensed, sans-serif' }}>
       {/* Top bar */}
-      <div className="bg-[#0A1752] p-3 rounded-lg text-white shadow-lg border border-blue-800 shrink-0">
+      <div className="bg-[#0f1d4a] border border-[#ffffff14] rounded-xl p-3 text-[#fbf4dc] shrink-0">
         <div className="flex justify-between items-center mb-2">
-          <h3 className="text-xl font-bold tracking-tight">
+          <h3 className="text-xl font-semibold tracking-wide uppercase text-[#fbf4dc]">
             Top 10
           </h3>
           <div className="flex items-center gap-3">
-            <span className="text-xs px-2 py-0.5 rounded bg-blue-900 border border-blue-600 text-blue-200 uppercase font-semibold">
+            <span className="text-xs px-2.5 py-1 rounded-full bg-[#ffffff0d] text-[#e9dfc2] uppercase tracking-wide font-semibold">
               Fase: {PHASE_LABELS[phase as keyof typeof PHASE_LABELS]}
             </span>
-            <span className={`text-xs font-bold ${votedCount >= totalPlayers ? 'text-green-300' : 'text-amber-300'}`}>
+            <span className={`text-xs font-bold ${votedCount >= totalPlayers && totalPlayers > 0 ? 'text-[#36e4e8]' : 'text-[#ffc857]'}`}>
               Stemmen: {votedCount} / {totalPlayers || '–'}
             </span>
           </div>
@@ -101,31 +101,31 @@ export default function Top10Presenter({ sessionId, state, onStateChange }: Top1
           <button
             onClick={handleStartVoting}
             disabled={phase !== 'intro'}
-            className={`px-4 py-2 rounded-lg font-bold text-base transition-all flex items-center gap-2 ${
+            className={`px-4 py-2 rounded-xl font-semibold uppercase tracking-wide text-sm transition-all flex items-center gap-2 ${
               phase !== 'intro'
-                ? 'bg-gray-700 text-gray-500 cursor-not-allowed opacity-50'
-                : 'bg-blue-600 hover:bg-blue-500 text-white shadow-md active:scale-95'
+                ? 'bg-[#ffffff08] text-[#a99f86]/60 border border-[#ffffff14] cursor-not-allowed'
+                : 'bg-[#16296a] text-[#fbf4dc] border border-[#ffffff22] hover:border-[#ffc857] active:scale-95'
             }`}
           >
-            <span className="inline-flex items-center justify-center w-6 h-6 rounded bg-white/20 text-xs font-mono font-bold">V</span>
-            Start Stemmen
+            <span className="inline-flex items-center justify-center w-6 h-6 rounded-md bg-black/25 text-xs font-mono font-bold">V</span>
+            Start stemmen
           </button>
 
           <button
             onClick={handleShowResults}
             disabled={phase !== 'voting'}
-            className={`px-4 py-2 rounded-lg font-bold text-base transition-all flex items-center gap-2 ${
+            className={`px-4 py-2 rounded-xl font-semibold uppercase tracking-wide text-sm transition-all flex items-center gap-2 ${
               phase !== 'voting'
-                ? 'bg-gray-700 text-gray-500 cursor-not-allowed opacity-50'
-                : 'bg-emerald-600 hover:bg-emerald-500 text-white shadow-md active:scale-95 animate-pulse'
+                ? 'bg-[#ffffff08] text-[#a99f86]/60 border border-[#ffffff14] cursor-not-allowed'
+                : 'bg-gradient-to-b from-[#ff2d86] to-[#c81e6a] text-white border border-[#ff2d86] shadow-[0_0_18px_#ff2d8655] active:scale-95'
             }`}
           >
-            <span className="inline-flex items-center justify-center w-6 h-6 rounded bg-white/20 text-xs font-mono font-bold">R</span>
-            Toon Resultaten
+            <span className="inline-flex items-center justify-center w-6 h-6 rounded-md bg-black/25 text-xs font-mono font-bold">R</span>
+            Toon resultaten
           </button>
 
           {phase === 'voting' && (
-            <div className="text-blue-200 animate-pulse text-xs font-medium ml-2">
+            <div className="text-[#a99f86] text-xs ml-2">
               Resultaten verschijnen ook automatisch als iedereen heeft gestemd
             </div>
           )}
@@ -134,15 +134,15 @@ export default function Top10Presenter({ sessionId, state, onStateChange }: Top1
 
       {/* Results Preview (Keep for Presenter to see) */}
       {phase === 'results' && state?.currentQuestion?.results && state.currentQuestion.results.length > 0 && (
-        <div className="bg-[#0e1629] border border-gray-800 rounded-lg p-3 flex-1 min-h-0 flex flex-col shadow-lg overflow-hidden">
-          <h4 className="text-white font-bold text-base mb-2 tracking-wider shrink-0">
+        <div className="bg-[#0f1d4a] border border-[#ffffff14] rounded-xl p-3 flex-1 min-h-0 flex flex-col overflow-hidden">
+          <h4 className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#ffc857] mb-2 shrink-0">
             Top 10 Resultaten ({state.currentQuestion.results.length})
           </h4>
           <div className="space-y-1.5 flex-1 min-h-0 overflow-y-auto pr-1">
             {state.currentQuestion.results.map((result, i) => (
-              <div key={result.playerName} className="flex items-center justify-between bg-gray-800/60 border border-gray-700/50 rounded p-2 text-xs">
-                <span className="text-white font-medium">{i + 1}. {formatName(result.playerName)}</span>
-                <span className="text-blue-400 font-bold">{result.percentage}%</span>
+              <div key={result.playerName} className="flex items-center justify-between bg-[#0a1638] border border-[#ffffff14] rounded-lg p-2 text-xs">
+                <span className="text-[#fbf4dc] font-medium">{i + 1}. {formatName(result.playerName)}</span>
+                <span className="text-[#36e4e8] font-bold">{result.percentage}%</span>
               </div>
             ))}
           </div>

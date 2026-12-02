@@ -90,79 +90,51 @@ export default function KrakendePresenter({
 
   const currentSubmissions = activeVotes.length;
 
+  const PHASE_BUTTONS: { phase: KrakendePhase; label: string }[] = [
+    { phase: 'positive-voting', label: '24 Goede · stemmen' },
+    { phase: 'negative-voting', label: '24 Minder goede · stemmen' },
+    { phase: 'positive-results', label: 'Goede · resultaten' },
+    { phase: 'negative-results', label: 'Minder goede · resultaten' },
+  ];
+
   return (
-    <div
-      className="flex flex-col gap-3 rounded-xl overflow-hidden shadow-2xl"
-      style={{ fontFamily: '"Barlow Semi Condensed", sans-serif' }}
-    >
-      {/* Top control bar: Phase Switcher & Live Stats */}
-      <div className="bg-[#0b1329] px-5 py-4 rounded-xl border border-gray-800 flex flex-wrap items-center justify-between gap-3 shadow-lg">
-        {/* Left: Module title + Phase buttons */}
-        <div className="flex items-center gap-3">
-          <span className="text-white font-bold text-xl tracking-wide uppercase">
+    <div className="flex flex-col gap-3" style={{ fontFamily: '"Barlow Semi Condensed", sans-serif' }}>
+      {/* Control bar (Pub style): phase switcher, vote counter, reset */}
+      <div className="bg-[#0f1d4a] px-4 py-3 rounded-xl border border-[#ffffff14] flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-3 min-w-0 flex-wrap">
+          <span className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#ffc857]" style={{ fontFamily: '"Barlow Condensed", sans-serif' }}>
             Krakende Karakters
           </span>
-          <div className="flex items-center gap-1.5 bg-black/40 p-1.5 rounded-lg border border-gray-700/60">
-            <button
-              onClick={() => krakendeLogic.setPhase(sessionId, state, 'positive-voting').then(onStateChange)}
-              className={`px-3 py-1.5 rounded-md font-bold text-xs uppercase tracking-wider transition-all ${
-                state.phase === 'positive-voting'
-                  ? 'bg-amber-400 text-black shadow-md font-black scale-105'
-                  : 'text-amber-300/80 hover:text-white hover:bg-white/10'
-              }`}
-            >
-              1. 24 Goede (Stemmen)
-            </button>
-            <button
-              onClick={() => krakendeLogic.setPhase(sessionId, state, 'negative-voting').then(onStateChange)}
-              className={`px-3 py-1.5 rounded-md font-bold text-xs uppercase tracking-wider transition-all ${
-                state.phase === 'negative-voting'
-                  ? 'bg-orange-500 text-white shadow-md font-black scale-105'
-                  : 'text-orange-300/80 hover:text-white hover:bg-white/10'
-              }`}
-            >
-              2. 24 Minder Goede (Stemmen)
-            </button>
-            <button
-              onClick={() => krakendeLogic.setPhase(sessionId, state, 'positive-results').then(onStateChange)}
-              className={`px-3 py-1.5 rounded-md font-bold text-xs uppercase tracking-wider transition-all ${
-                state.phase === 'positive-results'
-                  ? 'bg-amber-400 text-black shadow-md font-black scale-105'
-                  : 'text-amber-300/80 hover:text-white hover:bg-white/10'
-              }`}
-            >
-              3. Goede Resultaten
-            </button>
-            <button
-              onClick={() => krakendeLogic.setPhase(sessionId, state, 'negative-results').then(onStateChange)}
-              className={`px-3 py-1.5 rounded-md font-bold text-xs uppercase tracking-wider transition-all ${
-                state.phase === 'negative-results'
-                  ? 'bg-orange-500 text-white shadow-md font-black scale-105'
-                  : 'text-orange-300/80 hover:text-white hover:bg-white/10'
-              }`}
-            >
-              4. Minder Goede Resultaten
-            </button>
+          <div className="flex items-center gap-1.5">
+            {PHASE_BUTTONS.map((b, i) => {
+              const active = state.phase === b.phase;
+              return (
+                <button
+                  key={b.phase}
+                  onClick={() => krakendeLogic.setPhase(sessionId, state, b.phase).then(onStateChange)}
+                  className={`flex items-center gap-2 px-3 py-1.5 rounded-xl text-xs font-semibold uppercase tracking-wide border transition-colors ${
+                    active
+                      ? 'bg-gradient-to-b from-[#ff2d86] to-[#c81e6a] border-[#ff2d86] text-white shadow-[0_0_14px_#ff2d8655]'
+                      : 'bg-[#16296a] border-[#ffffff22] text-[#e9dfc2] hover:border-[#ffc857]'
+                  }`}
+                >
+                  <span className={`w-5 h-5 rounded-md grid place-items-center font-mono text-[11px] ${active ? 'bg-black/25' : 'bg-[#ffffff12] text-[#ffc857]'}`}>{i + 1}</span>
+                  {b.label}
+                </button>
+              );
+            })}
           </div>
         </div>
 
-        {/* Right: Vote counter + Reset */}
-        <div className="flex items-center gap-4">
-          <div className="flex items-center gap-2 bg-black/50 px-3.5 py-1.5 rounded-md border border-gray-700">
-            <span
-              className={`w-2.5 h-2.5 rounded-full ${
-                isPositive ? 'bg-amber-400 animate-pulse' : 'bg-orange-500 animate-pulse'
-              }`}
-            />
-            <span className="text-white/70 text-xs font-semibold uppercase">Gestemd:</span>
-            <span className="text-white font-extrabold text-base">
-              {currentSubmissions} / {totalPlayers || '–'}
-            </span>
-          </div>
-
+        <div className="flex items-center gap-2">
+          <span className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide px-2.5 py-1 rounded-full bg-[#ffffff0d] text-[#e9dfc2]">
+            <i className={`w-2 h-2 rounded-full ${isResults ? 'bg-[#a99f86]' : 'bg-[#ffc857] shadow-[0_0_8px_#ffc857] animate-pulse'}`} />
+            {isPositive ? 'Goede' : 'Minder goede'} · gestemd
+            <span className="font-mono tabular-nums text-[#fbf4dc]">{currentSubmissions}/{totalPlayers || '–'}</span>
+          </span>
           <button
             onClick={handleReset}
-            className="bg-red-600/80 hover:bg-red-600 text-white text-xs px-3.5 py-1.5 rounded font-bold transition-all border border-red-500/50"
+            className="text-xs font-semibold px-3 py-1 rounded-lg border border-[#ff2d86]/70 text-[#ff2d86] hover:bg-[#ff2d86]/10 transition-colors"
             title="Herstart en wis alle ontvangen keuzes"
           >
             Reset
