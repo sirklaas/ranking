@@ -3,7 +3,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { rankingService } from '@/lib/pocketbase';
 
-const APP_VERSION = "v9.4.53";
+const APP_VERSION = "v9.4.54";
 
 function ScaledPhone({
     phoneNum,

@@ -13,7 +13,7 @@ import { safeJsonStr } from '@/lib/jsonUtils';
 import { useSingleFlightPoll } from '@/lib/useSingleFlightPoll';
 import { buildUniversalPhotoAppUrl } from '@/lib/photoAppUrl';
 
-const APP_VERSION = 'v9.4.53';
+const APP_VERSION = 'v9.4.54';
 
 function getPlayerStorageKey(baseKey: string): string {
   if (typeof window === 'undefined') return baseKey;

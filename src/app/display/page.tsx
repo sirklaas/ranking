@@ -19,7 +19,7 @@ import { resolveDisplayMedia, useDisplayMediaOrigin } from '@/lib/displayMedia';
 import { useSingleFlightPoll } from '@/lib/useSingleFlightPoll';
 import { isJefRehearsal } from '@/show/rehearsal.mjs';
 
-const APP_VERSION = "v9.4.53";
+const APP_VERSION = "v9.4.54";
 
 interface PlayersByTeam {
   [teamNumber: number]: string[];

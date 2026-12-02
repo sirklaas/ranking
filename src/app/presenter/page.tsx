@@ -30,7 +30,7 @@ import { useHealth } from '@/components/presenter/useHealth';
 import HealthChip from '@/components/presenter/HealthChip';
 import DashboardOverlay from '@/components/presenter/DashboardOverlay';
 
-const APP_VERSION = "v9.4.53";
+const APP_VERSION = "v9.4.54";
 
 export default function PresenterPage() {
   const [currentView, setCurrentView] = useState<'list' | 'create' | 'manage' | 'game'>('list');
