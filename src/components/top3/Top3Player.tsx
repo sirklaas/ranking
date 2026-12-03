@@ -209,9 +209,8 @@ export default function Top3Player({
 
   // Voting: question + all other players as choice buttons
   return (
-    <PhoneShell label={LABEL}>
+    <PhoneShell tight>
       {question && <div className={`${ph.question} text-[30px] shrink-0`}>{question}</div>}
-      <div className={`${ph.muted} -mt-2 shrink-0`}>Tik op een naam om te stemmen</div>
       <div className="flex-1 min-h-0 w-full overflow-y-auto pb-2">
         <div className="grid grid-cols-2 gap-2 w-full">
           {otherPlayers.map((name) => (
@@ -219,7 +218,7 @@ export default function Top3Player({
               key={name}
               type="button"
               onClick={() => handleSelect(name)}
-              className={`${selected === name ? ph.choiceOn : ph.choice} px-3 py-3 text-[20px] truncate`}
+              className={`${selected === name ? ph.choiceOn : ph.choice} px-3 py-2.5 text-[20px] truncate`}
             >
               {formatName(name)}
             </button>

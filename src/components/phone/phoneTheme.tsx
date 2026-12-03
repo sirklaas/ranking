@@ -96,6 +96,7 @@ export function PhoneShell({
   footer,
   compactHeader,
   scroll = false,
+  tight = false,
 }: {
   label?: string;
   children: React.ReactNode;
@@ -103,6 +104,8 @@ export function PhoneShell({
   footer?: React.ReactNode;
   compactHeader?: boolean;
   scroll?: boolean;
+  /** Less room above the content (voting lists) */
+  tight?: boolean;
 }) {
   return (
     <div
@@ -111,7 +114,7 @@ export function PhoneShell({
     >
       <PhoneHeader compact={compactHeader} />
       <div
-        className={`flex-1 min-h-0 w-full max-w-sm mx-auto px-5 pt-8 pb-5 flex flex-col items-center text-center gap-4 ${
+        className={`flex-1 min-h-0 w-full max-w-sm mx-auto px-5 ${tight ? 'pt-3' : 'pt-8'} pb-5 flex flex-col items-center text-center gap-4 ${
           scroll ? 'overflow-y-auto' : 'overflow-hidden'
         }`}
       >
