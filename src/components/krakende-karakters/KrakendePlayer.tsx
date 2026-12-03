@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import { KrakendeState } from '@/modules/krakende-karakters/types';
 import { getTraitLabel, splitLabelForTwoLines } from '@/modules/krakende-karakters/logic';
+import { PhoneShell, PhoneWait, ph } from '@/components/phone/phoneTheme';
 
 interface KrakendePlayerProps {
   state: KrakendeState;
@@ -234,8 +235,8 @@ export default function KrakendePlayer({
               WebkitTransformOrigin: 'center center',
               border: '6px solid #FFFFFF',
               background: isPositive
-                ? 'linear-gradient(135deg, #fef08a 0%, #fed766 50%, #facc15 100%)'
-                : 'linear-gradient(135deg, #fed7aa 0%, #fb923c 50%, #f97316 100%)',
+                ? 'linear-gradient(135deg, #ffe08a 0%, #ffc857 55%, #f2a93b 100%)'
+                : 'linear-gradient(135deg, #ff7ab6 0%, #ff2d86 55%, #c81e6a 100%)',
               boxShadow: '0 0 50px rgba(255, 255, 255, 0.45), 0 20px 40px rgba(0,0,0,0.85)',
             }}
           >
@@ -245,7 +246,7 @@ export default function KrakendePlayer({
               style={{
                 fontFamily: '"Barlow Semi Condensed", "Barlow", sans-serif',
                 fontWeight: 900,
-                color: '#111827',
+                color: isPositive ? '#070f29' : '#ffffff',
                 fontSize: fontSizeClamped,
                 lineHeight: 1.0,
               }}
@@ -255,7 +256,7 @@ export default function KrakendePlayer({
             </div>
 
             {/* Subtle dismiss indicator */}
-            <div className="absolute bottom-3 left-0 right-0 text-center text-gray-700/60 text-xs font-semibold tracking-widest uppercase">
+            <div className="absolute bottom-3 left-0 right-0 text-center text-black/40 text-[15px] font-semibold tracking-widest uppercase">
               Tik om te sluiten
             </div>
           </div>
@@ -296,178 +297,99 @@ export default function KrakendePlayer({
       );
     }
 
+    const LABEL_R = `Ronde 3 · ${state.phase === 'positive-results' ? 'Goede' : 'Minder goede'} eigenschappen`;
     if (!chosenTrait) {
       return (
-        <div
-          className="min-h-screen flex flex-col items-center justify-center p-6 text-center"
-          style={{
-            fontFamily: 'Barlow Semi Condensed, sans-serif',
-            background: 'linear-gradient(135deg, #e66f55 0%, #e4a86f 25%, #6d8fd0 50%, #6f6fbe 75%, #7fd2cc 100%)',
-          }}
-        >
-          <div className="bg-white/10 backdrop-blur-md p-8 rounded-3xl border border-white/20 w-full max-w-sm">
-            <h2 className="text-4xl font-bold text-white mb-4">Niet gestemd</h2>
-            <p className="text-white/70">
-              Je hebt in deze ronde geen eigenschap gekozen. Wacht op de volgende fase.
-            </p>
-          </div>
-        </div>
+        <PhoneShell label={LABEL_R}>
+          <PhoneWait done title="Niet gestemd" text="Je hebt in deze ronde geen eigenschap gekozen. Wacht op de volgende fase." />
+        </PhoneShell>
       );
     }
 
     return (
-      <div
-        className="min-h-screen flex flex-col items-center justify-center p-8"
-        style={{
-          fontFamily: 'Barlow Semi Condensed, sans-serif',
-          background: 'linear-gradient(135deg, #e66f55 0%, #e4a86f 25%, #6d8fd0 50%, #6f6fbe 75%, #7fd2cc 100%)',
-        }}
-      >
+      <PhoneShell label={LABEL_R}>
+        <div className={ph.question}>{readyForReveal ? 'Laat jouw eigenschap zien!' : 'Even geduld…'}</div>
         <button
           onClick={() => setShowReveal(true)}
           data-jef-action="trait-reveal"
           disabled={!readyForReveal}
-          className={`w-full py-10 px-6 rounded-3xl text-4xl font-black shadow-2xl transition-transform border-4 border-white ${readyForReveal ? 'active:scale-95 animate-pulse' : 'opacity-40 grayscale cursor-not-allowed'}`}
+          className={`w-full py-10 px-6 rounded-3xl text-[30px] font-black uppercase tracking-wide border-2 border-white transition-transform ${
+            readyForReveal ? 'active:scale-95 animate-pulse' : 'opacity-40 cursor-not-allowed'
+          }`}
           style={{
-            fontFamily: '"Barlow Semi Condensed", sans-serif',
-            backgroundColor: !readyForReveal ? '#666' : (state.phase === 'positive-results' ? '#fed766' : '#fb923c'),
-            color: '#000000',
+            background: !readyForReveal
+              ? '#16296a'
+              : state.phase === 'positive-results'
+              ? 'linear-gradient(160deg, #ffe08a, #f2a93b)'
+              : 'linear-gradient(160deg, #ff2d86, #c81e6a)',
+            color: state.phase === 'positive-results' && readyForReveal ? '#070f29' : '#ffffff',
           }}
         >
-          {readyForReveal
-            ? (state.phase === 'positive-results' ? 'SHOW YOUR POSITIVE' : 'SHOW YOUR NEGATIVE')
-            : 'EVEN GEDULD...'}
+          {readyForReveal ? 'Toon mijn eigenschap' : 'Even geduld…'}
         </button>
-        <p className="text-white/60 mt-8 text-center text-lg">
+        <p className={ph.text}>
           {readyForReveal
-            ? 'Druk op de knop om jouw gekozen eigenschap aan de rest te laten zien!'
-            : 'Wacht tot de presentator alle eigenschappen heeft laten zien...'}
+            ? 'Druk op de knop en houd je telefoon omhoog voor de rest!'
+            : 'Wacht tot de presentator alle eigenschappen heeft laten zien…'}
         </p>
-      </div>
+      </PhoneShell>
     );
   }
+
+  const LABEL = `Ronde 3 · ${isPositive ? 'Goede' : 'Minder goede'} eigenschappen`;
 
   // Waiting screen while display reveals traits (6s)
   if (isVoting && !votingReady && !submitted) {
     return (
-      <div
-        className="min-h-screen flex flex-col items-center justify-center p-6"
-        style={{
-          fontFamily: 'Barlow Semi Condensed, sans-serif',
-          background: 'linear-gradient(135deg, #e66f55 0%, #e4a86f 25%, #6d8fd0 50%, #6f6fbe 75%, #7fd2cc 100%)',
-        }}
-      >
-        <div className="text-center" style={{ animation: 'fadeHold 0.5s ease-out' }}>
-          <div className="text-7xl mb-6">⏳</div>
-          <h2 className="text-3xl font-bold text-white mb-2">Even geduld...</h2>
-          <p className="text-white/70 text-lg">De eigenschappen worden getoond op het scherm</p>
-        </div>
-        <style jsx>{`
-          @keyframes fadeHold {
-            0% { transform: translateY(20px); opacity: 0; }
-            100% { transform: translateY(0); opacity: 1; }
-          }
-        `}</style>
-      </div>
+      <PhoneShell label={LABEL}>
+        <PhoneWait title="Even geduld…" text="De eigenschappen worden getoond op het grote scherm" />
+      </PhoneShell>
     );
   }
 
-  // Generic "Choice Saved" popup during voting
+  // "Choice saved" during voting
   if (showConfirmation || (submitted && isVoting)) {
+    const chosen = traits.find((t) => t.id === (selected || effectiveChoice));
     return (
-      <div
-        className="min-h-screen flex flex-col items-center justify-center p-6"
-        style={{
-          fontFamily: 'Barlow Semi Condensed, sans-serif',
-          background: 'linear-gradient(135deg, #e66f55 0%, #e4a86f 25%, #6d8fd0 50%, #6f6fbe 75%, #7fd2cc 100%)',
-        }}
-      >
-        <div className="text-center" style={{ animation: 'fadeHold 0.5s ease-out' }}>
-          <div className="text-7xl mb-6">{isPositive ? '✅' : '✔️'}</div>
-          <h2 className="text-3xl font-bold text-white mb-2">Keuze Opgeslagen!</h2>
-          <p className="text-white/70 text-lg">Wacht tot iedereen gekozen heeft...</p>
-        </div>
-        <style jsx>{`
-          @keyframes fadeHold {
-            0% { transform: translateY(20px); opacity: 0; }
-            100% { transform: translateY(0); opacity: 1; }
-          }
-        `}</style>
-      </div>
+      <PhoneShell label={LABEL}>
+        <PhoneWait done title="Keuze opgeslagen!" text={chosen ? `${getTraitLabel(chosen, 'nl')} · wacht tot iedereen gekozen heeft` : 'Wacht tot iedereen gekozen heeft'} />
+      </PhoneShell>
     );
   }
+
 
   return (
-    <div
-      className="h-screen flex flex-col overflow-hidden"
-      style={{
-        fontFamily: 'Barlow Semi Condensed, sans-serif',
-        background: 'linear-gradient(135deg, #e66f55 0%, #e4a86f 25%, #6d8fd0 50%, #6f6fbe 75%, #7fd2cc 100%)',
-      }}
-    >
-      {/* Header — compact */}
-      <div className="text-center py-3 px-4 shrink-0">
-        <h1 className="text-white text-2xl font-bold tracking-tight uppercase" style={{ fontWeight: 700 }}>
-          Krakende Karakters
-        </h1>
-        <h2 className="text-white/90 text-base font-medium">
-          {isPositive ? 'Goede Geinige Eigenschappen' : 'Minder goede Eigenschappen'}
-        </h2>
-        <p className="text-white/50 text-xs">
-          Kies de eigenschap die bij jou past, {playerName}
-        </p>
-      </div>
-
-      {/* Trait grid — yellow gradient like presenter, dark grey Barlow text in 1 line */}
-      <div className="grid grid-cols-2 gap-2.5 px-4 overflow-y-auto flex-1 pb-24 content-start">
-        {traits.map((trait) => {
-          const isSelected = selected === trait.id;
-          return (
-            <button
-              key={trait.id}
-              data-jef-trait={trait.id}
-              onClick={() => handleSelect(trait.id)}
-              disabled={submitted}
-              className="rounded-xl px-2.5 py-3 text-center transition-all active:scale-95 shadow-md border-2 overflow-hidden flex items-center justify-center"
-              style={{
-                background: isSelected
-                  ? 'linear-gradient(135deg, #fef08a 0%, #fde047 50%, #eab308 100%)'
-                  : 'linear-gradient(135deg, #fef9c3 0%, #fed766 50%, #fcd34d 100%)',
-                borderColor: isSelected ? '#1d4ed8' : 'rgba(0,0,0,0.2)',
-                boxShadow: isSelected
-                  ? '0 0 0 3px rgba(37,99,235,0.6), 0 4px 10px rgba(0,0,0,0.2)'
-                  : '0 2px 5px rgba(0,0,0,0.08)',
-                opacity: submitted && !isSelected ? 0.35 : 1,
-              }}
-            >
-              <span
-                className="truncate w-full block text-center"
-                style={{
-                  fontFamily: '"Barlow Semi Condensed", sans-serif',
-                  fontWeight: 500,
-                  fontSize: 'clamp(0.82rem, 3.2vw, 0.98rem)',
-                  color: '#262626',
-                  whiteSpace: 'nowrap',
-                }}
+    <PhoneShell label={LABEL}>
+      <div className={`${ph.question} text-[30px] shrink-0`}>Welke eigenschap past bij jou?</div>
+      <div className="flex-1 min-h-0 w-full overflow-y-auto pb-2">
+        <div className="grid grid-cols-2 gap-2 w-full">
+          {traits.map((trait) => {
+            const isSelected = selected === trait.id;
+            return (
+              <button
+                key={trait.id}
+                data-jef-trait={trait.id}
+                onClick={() => handleSelect(trait.id)}
+                disabled={submitted}
+                className={`${isSelected ? ph.choiceOn : ph.choice} px-2.5 py-3 text-[15px] normal-case tracking-normal truncate`}
+                style={{ opacity: submitted && !isSelected ? 0.35 : 1 }}
               >
                 {getTraitLabel(trait, 'nl')}
-              </span>
-            </button>
-          );
-        })}
+              </button>
+            );
+          })}
+        </div>
       </div>
 
-      {/* Confirm button / modal — fluidly moves to middle of the screen when selected */}
+      {/* Confirm sheet: slides to the middle once a trait is picked */}
       {isVoting && !submitted && (
         <>
-          {/* Subtle backdrop when selected so the middle button pops */}
           <div
             onClick={() => setSelected(null)}
-            className={`fixed inset-0 bg-black/60 backdrop-blur-[2px] z-40 transition-opacity duration-500 ease-out ${
+            className={`fixed inset-0 bg-black/60 z-40 transition-opacity duration-500 ease-out ${
               selected ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'
             }`}
           />
-
           <div
             className={`fixed left-4 right-4 z-50 flex flex-col items-center justify-center transition-all duration-500 ease-out ${
               selected
@@ -475,44 +397,18 @@ export default function KrakendePlayer({
                 : 'top-[95%] -translate-y-full pointer-events-none scale-95 opacity-0'
             }`}
           >
-            <div className="w-full max-w-sm p-6 rounded-3xl bg-gradient-to-b from-[#14236e] to-[#0A1752] border-2 border-white/70 shadow-[0_12px_45px_rgba(0,0,0,0.85)] text-center flex flex-col items-center gap-3">
-              <span className="text-4xl animate-bounce">{submitStatus === 'failed' ? '⚠️' : '👉'}</span>
+            <div className={`w-full max-w-sm p-6 flex flex-col items-center gap-3 ${ph.card} bg-[#0f1d4a]`}>
+              <div className={ph.label}>{submitStatus === 'failed' ? 'Nog niet opgeslagen' : 'Ben je echt'}</div>
+              <div className="text-[30px] font-normal text-[#fbf4dc] leading-tight">{selectedTrait ? getTraitLabel(selectedTrait, 'nl') : ''}</div>
               <button
                 onClick={() => void handleConfirm()}
                 disabled={submitStatus === 'sending'}
                 data-jef-action={submitStatus === 'failed' ? 'vote-retry' : 'trait-confirm'}
-                className="w-full py-4 px-4 rounded-2xl text-xl font-bold transition-all active:scale-95 disabled:opacity-60 bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-400 hover:to-amber-400 text-white border-2 border-white shadow-[0_0_25px_rgba(var(--show-highlight-rgb),0.7)]"
-                style={{
-                  fontFamily: '"Barlow Semi Condensed", sans-serif',
-                }}
+                className={submitStatus === 'failed' ? ph.gold : ph.primary}
               >
-                {submitStatus === 'sending' ? (
-                  <span className="block text-xl font-extrabold">Bezig met opslaan…</span>
-                ) : submitStatus === 'failed' ? (
-                  <>
-                    <span className="text-sm font-normal text-white/90 block mb-1">↻ Opnieuw versturen:</span>
-                    <span className="underline block text-2xl font-black">
-                      {selected ? getTraitLabel(traits.find((t) => t.id === selected)!, 'nl') : ''}
-                    </span>
-                  </>
-                ) : (
-                  <>
-                    <span className="text-sm font-normal text-white/90 block mb-1">Ben je echt:</span>
-                    <span className="underline block text-2xl font-black">
-                      {selected ? getTraitLabel(traits.find((t) => t.id === selected)!, 'nl') : ''}
-                    </span>
-                  </>
-                )}
+                {submitStatus === 'sending' ? 'Bezig met opslaan…' : submitStatus === 'failed' ? 'Opnieuw versturen' : 'Ja, dat ben ik'}
               </button>
-              {submitError ? (
-                <div className="text-red-300 text-xs font-semibold">{submitError}</div>
-              ) : (
-                <div className="text-white/80 text-xs font-medium">
-                  {submitStatus === 'sending'
-                    ? 'Even geduld…'
-                    : 'Tik op de oranje knop om te bevestigen'}
-                </div>
-              )}
+              {submitError && <div className="text-[#ff2d86] text-[15px] font-semibold">{submitError}</div>}
               <button
                 onClick={() => {
                   if (submitStatus === 'sending') return;
@@ -520,14 +416,14 @@ export default function KrakendePlayer({
                   setSubmitError(null);
                   setSubmitStatus('idle');
                 }}
-                className="text-white/60 hover:text-white text-xs underline mt-1"
+                className={ph.link}
               >
-                ✕ Kies een andere eigenschap
+                Kies een andere eigenschap
               </button>
             </div>
           </div>
         </>
       )}
-    </div>
+    </PhoneShell>
   );
 }

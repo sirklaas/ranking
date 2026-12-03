@@ -30,7 +30,7 @@ import { isDiyJoinMode } from '@/lib/diyJoinCore.mjs';
 import HealthChip from '@/components/presenter/HealthChip';
 import DashboardOverlay from '@/components/presenter/DashboardOverlay';
 
-const APP_VERSION = "v9.4.54";
+const APP_VERSION = "v9.4.55";
 
 export default function PresenterPage() {
   const [currentView, setCurrentView] = useState<'list' | 'create' | 'manage' | 'game'>('list');

@@ -4,7 +4,6 @@ import { showIdFromHeadings } from '../../../rankingengine/packs.ts';
 import { useSyncActiveShow } from '../../../rankingengine/activeShow.ts';
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import Image from 'next/image';
-import { ShowLogo } from '@/show/branding';
 import { findSessionForCode } from '@/show/sessionSelection.mjs';
 import { rankingService, teamService, faseService, motherfileService, MotherfileFases } from '@/lib/pocketbase';
 import '@/modules/fases/auto-register';
@@ -13,13 +12,37 @@ import { safeJsonStr } from '@/lib/jsonUtils';
 import { useSingleFlightPoll } from '@/lib/useSingleFlightPoll';
 import { buildUniversalPhotoAppUrl } from '@/lib/photoAppUrl';
 import { isDiyJoinMode } from '@/lib/diyJoinCore.mjs';
+import { PHONE_BG, PHONE_FONT, PhoneHeader, applyPreviewBg, setPhoneIdentity, ph } from '@/components/phone/phoneTheme';
 
-const APP_VERSION = 'v9.4.54';
+const APP_VERSION = 'v9.4.55';
 
 function getPlayerStorageKey(baseKey: string): string {
   if (typeof window === 'undefined') return baseKey;
   const slot = new URLSearchParams(window.location.search).get('slot');
   return slot ? `${baseKey}_slot${slot}` : baseKey;
+}
+
+// Local-only stage preview (/player?previewFase=10/05&slot=…): pins the phone to one fase,
+// reads the live session (module states) but never writes to it. Used by /phone-stages.
+function getPreviewFase(): string | null {
+  if (typeof window === 'undefined') return null;
+  return new URLSearchParams(window.location.search).get('previewFase');
+}
+function withPreviewFase<T extends { current_fase?: string; headings?: unknown }>(s: T): T {
+  const f = getPreviewFase();
+  if (!f) return s;
+  // previewShow=standard|christmas|halloween pins the show look as well
+  const show = new URLSearchParams(window.location.search).get('previewShow');
+  let headings = s.headings;
+  if (show) {
+    try {
+      const obj = typeof headings === 'string' ? JSON.parse(headings || '{}') : { ...((headings as object) || {}) };
+      headings = JSON.stringify({ ...obj, _variant: show });
+    } catch {
+      headings = JSON.stringify({ _variant: show });
+    }
+  }
+  return { ...s, current_fase: f, headings };
 }
 
 interface RankingSession {
@@ -114,7 +137,7 @@ const TypewriterHeading = ({ lines, visible, animate, onStart, onDone }: { lines
         }`}
     >
       {displayedLines.map((line, index) => (
-        <div key={index} className="text-3xl text-white text-center leading-tight"
+        <div key={index} className="text-[30px] font-normal text-white text-center leading-tight [text-shadow:0_2px_10px_rgba(80,20,0,0.45)]"
           style={{ fontFamily: 'Barlow Semi Condensed, sans-serif', fontWeight: 400 }}>
           {line}
           {index === currentLineIndex && isTyping && (
@@ -138,6 +161,7 @@ export default function PlayerPage() {
   const [teamNumber, setTeamNumber] = useState('');
   const [currentSession, setCurrentSession] = useState<RankingSession | null>(null);
   useSyncActiveShow(currentSession?.headings);
+  useEffect(() => applyPreviewBg(), []);
   const [sessionError, setSessionError] = useState<string | null>(null);
   const [teamMembers, setTeamMembers] = useState<string[]>([]);
   const [showTeamInfo, setShowTeamInfo] = useState(false);
@@ -197,7 +221,8 @@ export default function PlayerPage() {
 
     if (fase === '01/01') {
       if (selectedPlayerName) {
-        if (currentPhase !== 'name' && currentPhase !== 'complete') {
+        // Signed-up player (also after a reload): show the "Je zit in" card
+        if (currentPhase !== 'name') {
           setCurrentPhase('name');
         }
       } else if (teamNumber) {
@@ -212,7 +237,8 @@ export default function PlayerPage() {
       }
     } else if (fase === '01/02' || fase === '01/03') {
       if (selectedPlayerName) {
-        if (currentPhase !== 'name' && currentPhase !== 'complete') {
+        // Signed-up player (also after a reload): show the "Je zit in" card
+        if (currentPhase !== 'name') {
           setCurrentPhase('name');
         }
       } else if (teamNumber) {
@@ -250,7 +276,7 @@ export default function PlayerPage() {
               const data = await res.json();
               if (data?.session) {
                 setSessionError(null);
-                setCurrentSession(data.session as unknown as RankingSession);
+                setCurrentSession(withPreviewFase(data.session as unknown as RankingSession));
                 return;
               }
             }
@@ -266,7 +292,7 @@ export default function PlayerPage() {
           return;
         }
         setSessionError(null);
-        setCurrentSession(selectedSession as unknown as RankingSession);
+        setCurrentSession(withPreviewFase(selectedSession as unknown as RankingSession));
       } catch (error) {
         console.error('Failed to load session data (PocketBase):', error);
       }
@@ -334,7 +360,7 @@ export default function PlayerPage() {
         setTeamNumber(testTeam);
         setSelectedPlayerName(testName);
         setShowTeamInfo(true);
-        setCurrentPhase('complete');
+        // Phase follows from the current fase (effect above), like a restored player
         setIsInitializing(false);
         return; // Skip localStorage for test accounts
       }
@@ -365,8 +391,9 @@ export default function PlayerPage() {
             setSelectedPlayerName(currentPlayerData.playerName);
           }
           if (currentPlayerData.playerName && currentPlayerData.teamNumber) {
+            // The phase follows from the current fase (effect above); forcing 'complete' here
+            // overrode the "Je zit in" card after a reload during 01/01–01/03
             setShowTeamInfo(true);
-            setCurrentPhase('complete');
           }
         } catch (e) { }
       }
@@ -423,7 +450,7 @@ export default function PlayerPage() {
 
     // Check per-session 4G/5G welcome screen acceptance so mid-show refresh goes straight back to gameplay
     const params = new URLSearchParams(window.location.search);
-    if (params.get('testName')) {
+    if (params.get('testName') || params.get('previewAck')) {
       setMobileDataAcked(true);
     } else {
       const ackKey = getPlayerStorageKey(`rankingMobileDataAck_${currentSession.id}`);
@@ -561,7 +588,7 @@ export default function PlayerPage() {
       }
 
       const payload = await res.json();
-      const fresh = payload?.session;
+      const fresh = payload?.session ? withPreviewFase(payload.session) : null;
       if (!fresh) return;
 
       consecutivePollErrorsRef.current = 0;
@@ -694,6 +721,13 @@ export default function PlayerPage() {
       return;
     }
 
+    // Preview (/phone-stages): never write the live session
+    if (getPreviewFase()) {
+      setPendingLeaderName(leaderName);
+      setLeaderVoteStatus('saved');
+      return;
+    }
+
     setPendingLeaderName(leaderName);
     setLeaderVoteError(null);
     setLeaderVoteStatus('sending');
@@ -775,6 +809,13 @@ export default function PlayerPage() {
       setJoinStatus('failed');
       setPendingJoinName(trimmed);
       setJoinError('Geen actieve show-sessie gevonden. Probeer opnieuw.');
+      return;
+    }
+
+    // Preview (/phone-stages): never write the live session
+    if (getPreviewFase()) {
+      setSelectedPlayerName(trimmed);
+      setJoinStatus('saved');
       return;
     }
 
@@ -869,6 +910,15 @@ export default function PlayerPage() {
       return;
     }
 
+    // Preview (/phone-stages): show the joined screen locally, never write the live session
+    if (getPreviewFase()) {
+      setSelectedPlayerName(name);
+      setJoinStatus('saved');
+      setPendingJoinName(null);
+      setJoinError(null);
+      return;
+    }
+
     setJoinStatus('sending');
     setPendingJoinName(name);
     setJoinError(null);
@@ -935,7 +985,7 @@ export default function PlayerPage() {
 
   // Reconcile joined_players after reconnect or page reload if this phone's name is missing on the server
   useEffect(() => {
-    if (!currentSession?.id || !selectedPlayerName) return;
+    if (!currentSession?.id || !selectedPlayerName || getPreviewFase()) return;
     if (currentSession.current_fase === '01/01') return;
     const joinedList = Array.isArray(currentSession.joined_players) ? currentSession.joined_players : null;
     if (!joinedList || joinedList.includes(selectedPlayerName)) return;
@@ -973,7 +1023,7 @@ export default function PlayerPage() {
     connectionStatus !== 'ok' ? (
       <div
         role="status"
-        className="fixed top-0 left-0 right-0 z-[10000] bg-amber-500/95 text-gray-950 text-xs font-extrabold text-center py-1 px-3 shadow-md"
+        className="fixed top-0 left-0 right-0 z-[10000] bg-[#ffc857] text-[#070f29] text-[15px] font-extrabold text-center py-1 px-3 shadow-md"
       >
         {connectionStatus === 'offline'
           ? '⚡ Verbinding met de show-server herstellen… even geduld'
@@ -981,53 +1031,48 @@ export default function PlayerPage() {
       </div>
     ) : null;
 
+  useEffect(() => {
+    setPhoneIdentity({
+      playerName: (selectedPlayerName || '').replace(/^\s*\d+[\s_-]*/, ''),
+      gameTitle: String(currentSession?.showname || currentSession?.gamename || ''),
+    });
+  }, [selectedPlayerName, currentSession?.showname, currentSession?.gamename]);
+
   // Friendly 4G/5G Mobile Data Welcome Screen (shown once per session before joining/gameplay)
   if (currentSession && !isInitializing && !mobileDataAcked) {
     return (
       <div
-        className="min-h-screen flex flex-col justify-between p-6 text-white relative overflow-hidden"
+        className="h-[100dvh] flex flex-col justify-between px-5 pb-5 text-white relative overflow-hidden"
         style={{
           fontFamily: '"Barlow Semi Condensed", "Barlow", sans-serif',
-          background: 'linear-gradient(145deg, #0A1752 0%, #16246b 45%, #2b1454 100%)',
+          background: PHONE_BG,
         }}
       >
         {phoneStateMarker}
         {connectionBanner}
-        <div
-          className="w-full rounded-2xl py-3 flex items-center justify-center bg-cover bg-center shadow-lg"
-          style={{ backgroundImage: 'url(/assets/band.webp)', minHeight: '96px' }}
-        >
-          <ShowLogo />
+        <div className="-mx-5">
+          <PhoneHeader />
         </div>
 
-        <div className="my-auto py-6 max-w-sm mx-auto w-full flex flex-col items-center text-center gap-4">
-          <div className="w-16 h-16 rounded-2xl bg-amber-400/20 border-2 border-amber-300 flex items-center justify-center text-3xl shadow-lg">
-            📶
-          </div>
-          <h1 className="text-3xl sm:text-4xl font-extrabold tracking-wide text-white leading-tight">
+        <div className="shrink-0 pt-8 max-w-sm mx-auto w-full flex flex-col items-center text-center gap-4">
+          <div className={ph.label}>Welkom</div>
+          <h1 className="text-[30px] font-normal tracking-wide text-white leading-tight [text-shadow:0_2px_10px_rgba(80,20,0,0.45)]">
             Super dat je meedoet!
           </h1>
-          <p className="text-lg text-white/95 leading-snug">
+          <p className="text-[20px] text-[#0a1638] font-medium leading-snug">
             We willen dat jouw telefoon vandaag zo soepel en snel mogelijk werkt. Zet daarom nu even je{' '}
-            <strong className="text-amber-300">Wi-Fi uit</strong> en speel mee op{' '}
-            <strong className="text-amber-300">mobiele data (4G / 5G)</strong>.
+            <strong className="text-white bg-[#0a1638] px-1.5 rounded">Wi-Fi uit</strong>.
           </p>
-          <div className="bg-white/10 border border-white/25 rounded-2xl p-4 text-sm text-white/90 leading-relaxed">
-            Met zoveel spelers tegelijk op dezelfde zaal-Wi-Fi kan een zwak signaal ervoor zorgen dat je stem net te laat binnenkomt en je punten mist.
-            <span className="block mt-2 text-emerald-300 font-semibold">
-              💡 Geen zorgen: dit spel verstuurt alleen piepkleine tekst-stemmen en verbruikt vrijwel geen data!
-            </span>
-          </div>
         </div>
 
-        <div className="max-w-sm mx-auto w-full pb-4">
+        <div className="flex-1 w-full max-w-[280px] mx-auto flex items-center">
           <button
             type="button"
             data-jef-action="mobile-data-continue"
             onClick={handleConfirmMobileData}
-            className="w-full py-4 px-6 rounded-2xl bg-gradient-to-r from-amber-400 to-orange-400 hover:from-amber-300 hover:to-orange-300 text-gray-950 font-black text-xl uppercase tracking-wide shadow-2xl border-2 border-white active:scale-95 transition-all"
+            className={ph.primary}
           >
-            Ik speel op 4G/5G — Doe mee! →
+            Ja, ik heb wifi uitgezet
           </button>
         </div>
       </div>
@@ -1090,13 +1135,13 @@ export default function PlayerPage() {
   if (isInitializing) {
     return (
       <div
-        className="min-h-screen relative overflow-hidden flex items-center justify-center text-white text-xl"
+        className="min-h-screen relative overflow-hidden flex items-center justify-center text-white text-[20px]"
         style={{
           fontFamily: 'Barlow Semi Condensed, sans-serif',
-          background: 'linear-gradient(135deg, #0d0814 0%, #1a0a26 30%, #260c18 60%, #170709 85%, #08060a 100%)'
+          background: PHONE_BG
         }}
       >
-        <div className="animate-pulse text-orange-400 font-bold">Even geduld...</div>
+        <div className="animate-pulse text-[#ffc857] font-bold">Even geduld...</div>
       </div>
     );
   }
@@ -1106,7 +1151,7 @@ export default function PlayerPage() {
       className="min-h-screen relative overflow-hidden text-white"
       style={{
         fontFamily: '"Barlow Semi Condensed", "Barlow", sans-serif',
-        background: 'linear-gradient(135deg, #0d0814 0%, #1a0a26 30%, #260c18 60%, #170709 85%, #08060a 100%)'
+        background: PHONE_BG
       }}
     >
       {phoneStateMarker}
@@ -1117,30 +1162,37 @@ export default function PlayerPage() {
             handleManualReset();
           }
         }}
-        className="fixed z-[9999] text-white/40 text-xs cursor-pointer select-none active:opacity-100 hover:text-white"
+        className="fixed z-[9999] text-white/40 text-[15px] cursor-pointer select-none active:opacity-100 hover:text-white"
         style={{ fontFamily: 'monospace', bottom: '20px', left: '100px' }}
         title="Tap to reset player data"
       >
         {APP_VERSION} | {currentSession?.current_fase || ''}
       </div>
       {/* 12-Section Grid Container */}
-      <div className="h-screen grid grid-rows-12 gap-0 relative z-10">
+      <div className="h-[100dvh] flex flex-col relative z-10">
 
         {/* Sections 1-3: Logo Background + Logo Overlay - Sticky Header */}
         <div
-          className="row-span-3 relative bg-cover bg-center bg-no-repeat sticky top-0 z-50 sticky-header flex items-center justify-center py-2"
-          style={{
-            backgroundImage: 'url(/assets/band.webp)',
-            backgroundSize: 'cover',
-            backgroundPosition: 'center',
-            minHeight: '120px'
-          }}
+          className="shrink-0 relative sticky top-0 z-50 sticky-header flex flex-col justify-start"
         >
-          <ShowLogo />
+          <PhoneHeader />
         </div>
 
         {/* Sections 4-5: Dynamic Heading with Typewriter Animation */}
-        <div className="row-span-2 flex items-center justify-center px-4">
+        <div className="shrink-0 flex flex-col items-center justify-start gap-4 px-5 pt-8 pb-4">
+          {(() => {
+            const f = currentSession?.current_fase || '';
+            const steps: Record<string, string> = {
+              '01/01': 'Intro · Team kiezen',
+              '01/02': 'Intro · Aanmelden',
+              '01/03': 'Intro · Aanmelden',
+              '01/04': 'Intro · Teamnaam',
+              '01/05': 'Intro · Teamyell',
+              '01/06': 'Intro · Selfie video',
+              '01/07': 'Intro · Teamleider',
+            };
+            return steps[f] ? <div className={ph.label}>{steps[f]}</div> : null;
+          })()}
           <MemoTypewriterHeading
             lines={
               currentPhase === 'team'
@@ -1148,13 +1200,13 @@ export default function PlayerPage() {
                 : currentPhase === 'team_wait'
                 ? [`Team ${teamNumber} gekozen!`, 'Wacht op quizmaster...']
                 : currentPhase === 'name'
-                ? (selectedPlayerName ? [`Welkom ${selectedPlayerName}!`, 'Je zit in:'] : ['Hoe heet je ?'])
+                ? (selectedPlayerName ? [`Welkom ${selectedPlayerName}!`, 'Je zit in:'] : ['Hoe heet je?'])
                 : currentPhase === 'teamleader' || currentSession?.current_fase === '01/07'
                 ? ['Wie is jullie', 'Teamleider?']
                 : currentSession?.current_fase === '01/01'
                 ? ['In welk team zit je?']
                 : currentSession?.current_fase === '01/02' || currentSession?.current_fase === '01/03'
-                ? (selectedPlayerName ? [`Welkom ${selectedPlayerName}!`, 'Je zit in:'] : ['Hoe heet je ?'])
+                ? (selectedPlayerName ? [`Welkom ${selectedPlayerName}!`, 'Je zit in:'] : ['Hoe heet je?'])
                 : currentSession?.current_fase === '01/04'
                 ? ['Wat wordt jullie', 'Teamnaam?']
                 : currentSession?.current_fase === '01/05'
@@ -1172,38 +1224,38 @@ export default function PlayerPage() {
 
         {/* Pub-style DIY Name Entry (when show has no Excel roster or DIY mode is enabled) */}
         {isDiyMode && !selectedPlayerName && (currentPhase === 'team' || currentPhase === 'name') && (
-          <div className="row-span-7 flex flex-col items-center justify-center px-4 py-2 gap-4 text-center">
+          <div className="flex-1 min-h-0 flex flex-col items-center justify-center px-4 py-2 gap-4 text-center">
             {diyDuplicate ? (
-              <div className="bg-white/20 backdrop-blur-md px-5 py-5 rounded-2xl border-2 border-white/40 shadow-xl text-white max-w-sm w-full flex flex-col gap-3">
-                <div className="text-xl font-black uppercase text-yellow-300">
+              <div className="bg-[#16296a] px-5 py-5 rounded-3xl border-2 border-white shadow-[0_8px_18px_rgba(90,30,0,0.5)] text-[#fbf4dc] max-w-sm w-full flex flex-col gap-3">
+                <div className="text-[20px] font-normal uppercase text-[#ffc857]">
                   &quot;{diyDuplicate.existingName}&quot; staat er al in!
                 </div>
                 <button
                   type="button"
                   onClick={() => void handleDiySubmit(diyDuplicate.existingName, true)}
-                  className="w-full py-3 px-4 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-gray-950 font-extrabold text-base shadow-lg active:scale-95 transition-all"
+                  className="w-full py-3 px-4 rounded-2xl bg-gradient-to-b from-[#ff2d86] to-[#c81e6a] border-2 border-white text-white font-extrabold uppercase text-[20px] shadow-lg active:scale-95 transition-all"
                 >
                   Ja, dat ben ik! (Team {diyDuplicate.existingTeam})
                 </button>
                 <div className="border-t border-white/25 pt-3 flex flex-col gap-2">
-                  <div className="text-xs font-bold text-white/90">
+                  <div className="text-[15px] font-bold text-white/90">
                     Nee, ik ben een andere {diyDuplicate.existingName} — voeg je voorletter toe:
                   </div>
                   <div className="flex items-center gap-2">
-                    <span className="text-lg font-extrabold text-yellow-300 shrink-0">{diyDuplicate.existingName}</span>
+                    <span className="text-[20px] font-extrabold text-[#ffc857] shrink-0">{diyDuplicate.existingName}</span>
                     <input
                       type="text"
                       value={diySuffix}
                       onChange={(e) => setDiySuffix(e.target.value.replace(/[^a-zA-Z]/g, '').slice(0, 2).toUpperCase())}
                       placeholder="B"
                       maxLength={2}
-                      className="w-16 text-center text-xl font-black uppercase rounded-lg bg-white text-[#0A1752] py-2 border-2 border-white outline-none"
+                      className="w-16 text-center text-[20px] font-black uppercase rounded-lg bg-[#fbf4dc] text-[#070f29] py-2 border-2 border-white outline-none"
                     />
                     <button
                       type="button"
                       disabled={diySuffix.trim().length === 0}
                       onClick={() => void handleDiySubmit(`${diyDuplicate.existingName} ${diySuffix.trim()}`)}
-                      className="flex-1 py-2.5 px-3 rounded-lg bg-[#0A1752] text-white font-extrabold text-sm border-2 border-white disabled:opacity-40 active:scale-95 transition-all"
+                      className="flex-1 py-2.5 px-3 rounded-lg bg-[#0A1752] text-white font-extrabold text-[15px] border-2 border-white disabled:opacity-40 active:scale-95 transition-all"
                     >
                       Doe mee →
                     </button>
@@ -1212,16 +1264,16 @@ export default function PlayerPage() {
                 <button
                   type="button"
                   onClick={() => setDiyDuplicate(null)}
-                  className="text-xs underline text-white/80 hover:text-white"
+                  className="text-[15px] underline text-[#a99f86] hover:text-[#fbf4dc]"
                 >
                   Andere naam invullen
                 </button>
               </div>
             ) : joinStatus === 'sending' ? (
-              <div className="bg-white/20 backdrop-blur-md px-6 py-6 rounded-2xl border-2 border-white/40 shadow-xl text-white max-w-xs w-full flex flex-col items-center gap-3">
+              <div className="bg-[#16296a] px-6 py-6 rounded-3xl border-2 border-white shadow-[0_8px_18px_rgba(90,30,0,0.5)] text-[#fbf4dc] max-w-xs w-full flex flex-col items-center gap-3">
                 <div className="w-14 h-14 rounded-full border-4 border-white/30 border-t-white animate-spin" />
-                <div className="text-xl font-bold uppercase">Aanmelden…</div>
-                <div className="text-2xl font-black text-yellow-300 uppercase">{pendingJoinName}</div>
+                <div className="text-[20px] font-normal uppercase">Aanmelden…</div>
+                <div className="text-[30px] font-black text-[#ffc857] uppercase">{pendingJoinName}</div>
               </div>
             ) : (
               <form
@@ -1229,9 +1281,9 @@ export default function PlayerPage() {
                   e.preventDefault();
                   void handleDiySubmit(diyNameInput);
                 }}
-                className="bg-white/20 backdrop-blur-md px-5 py-6 rounded-2xl border-2 border-white/40 shadow-xl text-white max-w-sm w-full flex flex-col gap-3"
+                className="bg-[#16296a] px-5 py-6 rounded-3xl border-2 border-white shadow-[0_8px_18px_rgba(90,30,0,0.5)] text-[#fbf4dc] max-w-sm w-full flex flex-col gap-3"
               >
-                <label htmlFor="diy-player-name" className="text-xl font-extrabold uppercase tracking-wide">
+                <label htmlFor="diy-player-name" className="text-[20px] font-normal uppercase tracking-wide">
                   Wat is je voornaam?
                 </label>
                 <input
@@ -1248,10 +1300,10 @@ export default function PlayerPage() {
                   placeholder="Typ je voornaam…"
                   autoComplete="given-name"
                   maxLength={24}
-                  className="w-full px-4 py-3.5 rounded-xl bg-white text-[#0A1752] text-2xl font-bold text-center border-2 border-white shadow-inner outline-none focus:ring-4 focus:ring-yellow-300/60"
+                  className="w-full px-4 py-3.5 rounded-xl bg-[#fbf4dc] text-[#070f29] text-[30px] font-bold text-center border-2 border-white shadow-inner outline-none focus:ring-4 focus:ring-[#ff2d86]/60"
                 />
                 {joinStatus === 'failed' && joinError && (
-                  <div className="text-xs font-bold text-red-200 bg-red-900/50 rounded-lg py-1.5 px-2">
+                  <div className="text-[15px] font-bold text-white bg-[#ff2d86]/30 rounded-lg py-1.5 px-2">
                     {joinError}
                   </div>
                 )}
@@ -1259,12 +1311,12 @@ export default function PlayerPage() {
                   type="submit"
                   data-jef-action="diy-join-submit"
                   disabled={diyNameInput.trim().length < 2}
-                  className="w-full py-3.5 px-6 rounded-full text-2xl font-extrabold bg-[#0A1752] text-white border-2 border-white shadow-xl active:scale-95 disabled:opacity-45 transition-all hover:bg-[#08134A]"
+                  className="w-full py-3.5 px-6 rounded-2xl text-[30px] font-extrabold uppercase tracking-wide bg-gradient-to-b from-[#ff2d86] to-[#c81e6a] text-white border-2 border-white shadow-xl active:scale-95 disabled:opacity-45 transition-all"
                   style={{ fontFamily: 'Barlow Semi Condensed, sans-serif' }}
                 >
                   Doe mee →
                 </button>
-                <p className="text-xs text-white/80">
+                <p className="text-[15px] text-white/80">
                   Je wordt automatisch ingedeeld in een team.
                 </p>
               </form>
@@ -1274,7 +1326,7 @@ export default function PlayerPage() {
 
         {/* Sections 6-12: Team Selection Buttons & Actions (Roster / Excel mode) */}
         {!isDiyMode && currentPhase === 'team' && (
-          <div className="row-span-7 flex flex-col items-center justify-center px-4 py-2 gap-4">
+          <div className="flex-1 min-h-0 flex flex-col items-center justify-center px-4 py-2 gap-4">
             {(() => {
               const nrTeams = Math.max(1, currentSession?.nr_teams || 4);
               const teams = Array.from({ length: nrTeams }, (_, i) => i + 1);
@@ -1304,13 +1356,10 @@ export default function PlayerPage() {
                           onClick={() => setTeamNumber(String(t))}
                           className={`rounded-full flex items-center justify-center font-bold transition-all active:scale-95 shadow-xl ${
                             isSelected
-                              ? 'bg-yellow-50 border-black ring-4 ring-yellow-400 scale-105'
-                              : 'bg-white border-black hover:scale-105'
+                              ? 'bg-gradient-to-b from-[#ff2d86] to-[#c81e6a] border-white text-white scale-105 shadow-[0_0_22px_rgba(255,45,134,0.55)]'
+                              : 'bg-[#16296a] border-white/30 text-[#ffc857]'
                           } ${badgeSize}`}
-                          style={{
-                            fontFamily: 'Barlow Semi Condensed, sans-serif',
-                            color: '#ec4899',
-                          }}
+                          style={{ fontFamily: PHONE_FONT }}
                         >
                           {t}
                         </button>
@@ -1326,14 +1375,14 @@ export default function PlayerPage() {
                           onClick={handleTeamSubmit}
                           data-jef-action="team-confirm"
                           disabled={isLoading}
-                          className="w-full py-3 px-6 rounded-full text-2xl font-bold bg-[#0A1752] text-white border-2 border-white shadow-xl active:scale-95 transition-all animate-scale-in flex items-center justify-center hover:bg-[#08134A]"
+                          className="w-full py-3 px-6 rounded-2xl text-[30px] font-bold uppercase tracking-wide bg-gradient-to-b from-[#ff2d86] to-[#c81e6a] text-white border-2 border-white shadow-xl active:scale-95 transition-all animate-scale-in flex items-center justify-center"
                           style={{ fontFamily: 'Barlow Semi Condensed, sans-serif' }}
                         >
                           Bevestig Team {teamNumber}
                         </button>
                         <button
                           onClick={() => setTeamNumber('')}
-                          className="text-white/80 hover:text-white underline text-sm font-semibold tracking-wide active:opacity-75 transition-all"
+                          className="text-[#0a1638]/80 hover:text-[#0a1638] underline text-[15px] font-semibold tracking-wide active:opacity-75 transition-all"
                           style={{ fontFamily: 'Barlow Semi Condensed, sans-serif' }}
                         >
                           Kies een ander team
@@ -1341,7 +1390,7 @@ export default function PlayerPage() {
                       </>
                     ) : (
                       <p
-                        className="text-white/70 text-sm font-medium tracking-wide text-center"
+                        className="text-[#0a1638]/75 text-[15px] font-semibold tracking-wide text-center"
                         style={{ fontFamily: 'Barlow Semi Condensed, sans-serif' }}
                       >
                         Tik op jouw teamnummer
@@ -1356,22 +1405,21 @@ export default function PlayerPage() {
 
         {/* Waiting for Quizmaster to advance to "Wat is jouw naam?" (Fase 01/02) */}
         {currentPhase === 'team_wait' && (
-          <div className="row-span-7 flex flex-col items-center justify-center px-4 py-2 gap-4 text-center">
-            <div className="bg-white/20 backdrop-blur-md px-6 py-6 rounded-2xl border-2 border-white/40 shadow-xl text-white max-w-xs w-full animate-fade-in flex flex-col items-center">
+          <div className="flex-1 min-h-0 flex flex-col items-center justify-center px-4 py-2 gap-4 text-center">
+            <div className="bg-[#16296a] px-6 py-6 rounded-3xl border-2 border-white shadow-[0_8px_18px_rgba(90,30,0,0.5)] text-[#fbf4dc] max-w-xs w-full animate-fade-in flex flex-col items-center">
               <div
-                className="w-24 h-24 rounded-full bg-white flex items-center justify-center shadow-lg mb-3"
-                style={{ border: '8px solid black' }}
+                className="w-24 h-24 rounded-full flex items-center justify-center mb-3 bg-gradient-to-b from-[#ff2d86] to-[#c81e6a] border-4 border-white shadow-[0_0_22px_rgba(255,45,134,0.5)]"
               >
-                <span className="text-5xl font-bold text-pink-500" style={{ fontFamily: 'Barlow Semi Condensed, sans-serif' }}>
+                <span className="text-5xl font-bold text-white" style={{ fontFamily: 'Barlow Semi Condensed, sans-serif' }}>
                   {teamNumber}
                 </span>
               </div>
-              <div className="text-2xl font-bold text-white mb-2" style={{ fontFamily: 'Barlow Semi Condensed, sans-serif' }}>
+              <div className="text-[30px] font-normal text-white mb-2" style={{ fontFamily: 'Barlow Semi Condensed, sans-serif' }}>
                 Team {teamNumber} bevestigd!
               </div>
-              <p className="text-white/90 text-sm font-medium mb-5 leading-relaxed" style={{ fontFamily: 'Barlow Semi Condensed, sans-serif' }}>
+              <p className="text-white/90 text-[15px] font-medium mb-5 leading-relaxed" style={{ fontFamily: 'Barlow Semi Condensed, sans-serif' }}>
                 Wacht tot de quizmaster vraagt:<br />
-                <span className="text-yellow-300 font-bold text-base">&quot;Wat is jouw naam?&quot;</span>
+                <span className="text-[#ffc857] font-bold text-[20px]">&quot;Wat is jouw naam?&quot;</span>
               </p>
               <button
                 onClick={() => {
@@ -1379,7 +1427,7 @@ export default function PlayerPage() {
                   setTeamMembers([]);
                   advancePhase('team');
                 }}
-                className="text-white/80 hover:text-white underline text-xs font-semibold active:opacity-75 transition-all"
+                className="text-[#a99f86] hover:text-[#fbf4dc] underline text-[15px] font-semibold active:opacity-75 transition-all"
                 style={{ fontFamily: 'Barlow Semi Condensed, sans-serif' }}
               >
                 ← Kies een ander team
@@ -1390,13 +1438,13 @@ export default function PlayerPage() {
 
         {/* Intro steps (Teamnaam, Teamyell, Selfie) */}
         {currentPhase === 'intro_step' && (
-          <div className="row-span-6 flex flex-col items-center justify-center px-4 text-center">
-            <div className="bg-white/20 backdrop-blur-md px-6 py-5 rounded-2xl border-2 border-white/40 shadow-xl text-white max-w-xs w-full animate-fade-in flex flex-col items-center">
-              <div className="text-3xl font-black tracking-wide">
+          <div className="flex-1 min-h-0 flex flex-col items-center justify-center px-4 text-center">
+            <div className="bg-[#16296a] px-6 py-5 rounded-3xl border-2 border-white shadow-[0_8px_18px_rgba(90,30,0,0.5)] text-[#fbf4dc] max-w-xs w-full animate-fade-in flex flex-col items-center">
+              <div className="text-[30px] font-normal tracking-wide">
                 {teamNumber ? `Team ${teamNumber}` : 'Jouw Team'}
               </div>
               {selectedPlayerName && (
-                <div className="text-xl font-semibold opacity-95 mt-1">{selectedPlayerName}</div>
+                <div className="text-[20px] font-semibold opacity-95 mt-1">{selectedPlayerName}</div>
               )}
               {currentSession?.current_fase === '01/06' ? (
                 <div className="w-full flex flex-col items-center mt-3 pt-3 border-t border-white/20 gap-3">
@@ -1413,7 +1461,7 @@ export default function PlayerPage() {
                     );
                     if (isPhotoDisabled) {
                       return (
-                        <div className="text-sm text-white/90 font-medium">
+                        <div className="text-[15px] text-white/90 font-medium">
                           Maak samen een leuke groepsselfie met je eigen camera!
                         </div>
                       );
@@ -1438,7 +1486,7 @@ export default function PlayerPage() {
                           href={photoAppHref}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="w-full py-3.5 px-4 rounded-full bg-[#0A1752] text-white font-bold border-2 border-white shadow-xl flex items-center justify-center gap-2 active:scale-95 hover:bg-[#08134A] transition-all text-xl"
+                          className="w-full py-3.5 px-4 rounded-2xl bg-[#16296a] text-[#fbf4dc] font-bold uppercase tracking-wide border border-white/40 flex items-center justify-center gap-2 active:scale-95 transition-all text-[20px]"
                           style={{ fontFamily: 'Barlow Semi Condensed, sans-serif' }}
                         >
                           <span>Photo App{cleanTeam ? ` [ Team ${cleanTeam} ]` : ''}</span>
@@ -1446,10 +1494,10 @@ export default function PlayerPage() {
                             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" />
                           </svg>
                         </a>
-                        <div className="mt-1 text-white/95 text-sm font-bold leading-snug drop-shadow" style={{ fontFamily: 'Barlow Semi Condensed, sans-serif' }}>
+                        <div className="mt-1 text-white/95 text-[15px] font-bold leading-snug drop-shadow" style={{ fontFamily: 'Barlow Semi Condensed, sans-serif' }}>
                           Vergeet niet om filmpjes en foto&apos;s te delen.
                         </div>
-                        <div className="text-yellow-300 text-xs font-bold drop-shadow tracking-wide" style={{ fontFamily: 'Barlow Semi Condensed, sans-serif' }}>
+                        <div className="text-[#ffc857] text-[15px] font-bold drop-shadow tracking-wide" style={{ fontFamily: 'Barlow Semi Condensed, sans-serif' }}>
                           [ vooral van de quizmaster want die tellen dubbel ]
                         </div>
                       </div>
@@ -1457,7 +1505,7 @@ export default function PlayerPage() {
                   })()}
                 </div>
               ) : (
-                <div className="text-sm opacity-80 mt-3 font-normal border-t border-white/20 pt-2">
+                <div className="text-[15px] opacity-80 mt-3 font-normal border-t border-white/20 pt-2">
                   Overleg nu met je teamgenoten!
                 </div>
               )}
@@ -1469,7 +1517,7 @@ export default function PlayerPage() {
                   setShowTeamInfo(false);
                   advancePhase('team');
                 }}
-                className="mt-3 text-white/80 hover:text-white underline text-xs font-semibold active:opacity-75 transition-all"
+                className="mt-3 text-[#a99f86] hover:text-[#fbf4dc] underline text-[15px] font-semibold active:opacity-75 transition-all"
                 style={{ fontFamily: 'Barlow Semi Condensed, sans-serif' }}
               >
                 ← Kies een ander team / naam
@@ -1479,10 +1527,10 @@ export default function PlayerPage() {
         )}
 
         {/* Sections 6-12: Team Members Display (Name & Teamleader selection) */}
-        <div className="row-span-7 overflow-hidden w-full flex flex-col px-2 pt-1">
+        <div className="flex-1 min-h-0 empty:hidden overflow-hidden w-full flex flex-col px-5 pt-1 pb-5">
           {(currentPhase === 'name' || currentPhase === 'teamleader' || currentSession?.current_fase === '01/07') && (!teamNumber || teamMembers.length === 0) && (
             <div className="flex flex-col items-center justify-center h-full gap-4 text-white text-center">
-              <p className="text-lg font-bold" style={{ fontFamily: 'Barlow Semi Condensed, sans-serif' }}>
+              <p className="text-[20px] font-bold" style={{ fontFamily: 'Barlow Semi Condensed, sans-serif' }}>
                 Geen team geselecteerd
               </p>
               <button
@@ -1491,7 +1539,7 @@ export default function PlayerPage() {
                   setTeamMembers([]);
                   advancePhase('team');
                 }}
-                className="px-6 py-2.5 rounded-full bg-[#0A1752] text-white text-lg font-bold border-2 border-white shadow-md active:scale-95"
+                className="px-6 py-2.5 rounded-full bg-[#0A1752] text-white text-[20px] font-bold border-2 border-white shadow-md active:scale-95"
                 style={{ fontFamily: 'Barlow Semi Condensed, sans-serif' }}
               >
                 Kies je team
@@ -1501,27 +1549,27 @@ export default function PlayerPage() {
           {/* Sending / Failed Player Join View (Roster mode — never confirm before server acknowledgement) */}
           {!isDiyMode && currentPhase === 'name' && !selectedPlayerName && (joinStatus === 'sending' || joinStatus === 'failed') && (
             <div className="w-full h-full flex flex-col items-center justify-center px-4 text-center">
-              <div className="bg-white/20 backdrop-blur-md px-6 py-6 rounded-2xl border-2 border-white/40 shadow-xl text-white max-w-xs w-full flex flex-col items-center gap-3">
+              <div className="bg-[#16296a] px-6 py-6 rounded-3xl border-2 border-white shadow-[0_8px_18px_rgba(90,30,0,0.5)] text-[#fbf4dc] max-w-xs w-full flex flex-col items-center gap-3">
                 {joinStatus === 'sending' ? (
                   <>
                     <div className="w-14 h-14 rounded-full border-4 border-white/30 border-t-white animate-spin" />
-                    <div className="text-xl font-bold uppercase">Aanmelden…</div>
-                    <div className="text-2xl font-black text-yellow-300 uppercase">{pendingJoinName}</div>
+                    <div className="text-[20px] font-normal uppercase">Aanmelden…</div>
+                    <div className="text-[30px] font-black text-[#ffc857] uppercase">{pendingJoinName}</div>
                   </>
                 ) : (
                   <>
-                    <div className="w-14 h-14 rounded-2xl bg-red-600 border border-white/40 flex items-center justify-center text-3xl font-bold">
+                    <div className="w-14 h-14 rounded-full bg-[#ff2d86] border-2 border-white flex items-center justify-center text-[30px] font-bold">
                       !
                     </div>
-                    <div className="text-xl font-bold uppercase">Aanmelden niet gelukt</div>
-                    <div className="text-yellow-300 font-bold text-lg">{pendingJoinName}</div>
-                    <div className="text-xs text-red-200">{joinError}</div>
+                    <div className="text-[20px] font-normal uppercase">Aanmelden niet gelukt</div>
+                    <div className="text-[#ffc857] font-bold text-[20px]">{pendingJoinName}</div>
+                    <div className="text-[15px] text-[#ff2d86]">{joinError}</div>
                     {pendingJoinName && (
                       <button
                         type="button"
                         data-jef-action="join-retry"
                         onClick={() => void handleNameSelection(pendingJoinName)}
-                        className="w-full py-3 px-4 rounded-xl bg-amber-400 text-gray-950 font-extrabold text-base uppercase tracking-wide shadow-lg active:scale-95 transition-all"
+                        className="w-full py-3 px-4 rounded-2xl bg-gradient-to-b from-[#ffe08a] to-[#f2b84b] border-2 border-white text-[#070f29] font-extrabold text-[20px] uppercase tracking-wide shadow-lg active:scale-95 transition-all"
                       >
                         ↻ Opnieuw aanmelden
                       </button>
@@ -1533,7 +1581,7 @@ export default function PlayerPage() {
                         setJoinError(null);
                         setPendingJoinName(null);
                       }}
-                      className="text-xs underline text-white/80 hover:text-white"
+                      className="text-[15px] underline text-[#a99f86] hover:text-[#fbf4dc]"
                     >
                       Andere naam kiezen
                     </button>
@@ -1546,21 +1594,18 @@ export default function PlayerPage() {
           {/* Confirmed Player View: Once a player assigns their name, that phone is assigned to that player. Rest of the names are not there anymore! */}
           {currentPhase === 'name' && selectedPlayerName && (
             <div className="w-full h-full flex flex-col items-center justify-center px-4 text-center">
-              <div className="bg-white/20 backdrop-blur-md px-6 py-6 rounded-2xl border-2 border-white/40 shadow-xl text-white max-w-xs w-full animate-fade-in flex flex-col items-center">
-                <div className="w-24 h-24 rounded-full bg-white flex items-center justify-center shadow-lg mb-4" style={{ border: '8px solid black' }}>
-                  <span className="text-5xl font-bold text-pink-500" style={{ fontFamily: 'Barlow Semi Condensed, sans-serif' }}>
+              <div className="bg-[#16296a] px-6 py-6 rounded-3xl border-2 border-white shadow-[0_8px_18px_rgba(90,30,0,0.5)] text-[#fbf4dc] max-w-xs w-full animate-fade-in flex flex-col items-center">
+                <div className="w-24 h-24 rounded-full flex items-center justify-center mb-4 bg-gradient-to-b from-[#ff2d86] to-[#c81e6a] border-4 border-white shadow-[0_0_22px_rgba(255,45,134,0.5)]">
+                  <span className="text-5xl font-bold text-white" style={{ fontFamily: 'Barlow Semi Condensed, sans-serif' }}>
                     {teamNumber}
                   </span>
                 </div>
-                <div className="text-sm uppercase tracking-wider opacity-80 font-bold">Team {teamNumber}</div>
-                <div className="text-3xl font-black tracking-wide mt-1 text-yellow-300 uppercase" style={{ fontFamily: 'Barlow Semi Condensed, sans-serif' }}>
+                <div className="text-[15px] uppercase tracking-wider opacity-80 font-bold">Team {teamNumber}</div>
+                <div className="text-[30px] font-normal tracking-wide mt-1 text-[#ffc857] uppercase" style={{ fontFamily: 'Barlow Semi Condensed, sans-serif' }}>
                   {selectedPlayerName}
                 </div>
-                <div className="text-base opacity-95 mt-4 font-bold border-t border-white/20 pt-3 flex items-center justify-center">
+                <div className="text-[20px] opacity-95 mt-4 font-bold border-t border-white/20 pt-3 flex items-center justify-center">
                   <span>Je bent ingelogd!</span>
-                </div>
-                <div className="text-xs opacity-75 mt-1 font-normal">
-                  Kijk op het grote scherm.
                 </div>
               </div>
             </div>
@@ -1569,27 +1614,27 @@ export default function PlayerPage() {
           {/* Sending / Failed Team Leader Vote View (never mark saved before server acknowledgement) */}
           {(currentPhase === 'teamleader' || currentSession?.current_fase === '01/07') && !votedTeamLeader && (leaderVoteStatus === 'sending' || leaderVoteStatus === 'failed') && (
             <div className="w-full h-full flex flex-col items-center justify-center px-4 text-center">
-              <div className="bg-white/20 backdrop-blur-md px-6 py-6 rounded-2xl border-2 border-white/40 shadow-xl text-white max-w-xs w-full flex flex-col items-center gap-3">
+              <div className="bg-[#16296a] px-6 py-6 rounded-3xl border-2 border-white shadow-[0_8px_18px_rgba(90,30,0,0.5)] text-[#fbf4dc] max-w-xs w-full flex flex-col items-center gap-3">
                 {leaderVoteStatus === 'sending' ? (
                   <>
                     <div className="w-14 h-14 rounded-full border-4 border-white/30 border-t-white animate-spin" />
-                    <div className="text-xl font-bold uppercase">Stem versturen…</div>
-                    <div className="text-2xl font-black text-yellow-300 uppercase">{pendingLeaderName}</div>
+                    <div className="text-[20px] font-normal uppercase">Stem versturen…</div>
+                    <div className="text-[30px] font-black text-[#ffc857] uppercase">{pendingLeaderName}</div>
                   </>
                 ) : (
                   <>
-                    <div className="w-14 h-14 rounded-2xl bg-red-600 border border-white/40 flex items-center justify-center text-3xl font-bold">
+                    <div className="w-14 h-14 rounded-full bg-[#ff2d86] border-2 border-white flex items-center justify-center text-[30px] font-bold">
                       !
                     </div>
-                    <div className="text-xl font-bold uppercase">Stem nog niet opgeslagen</div>
-                    <div className="text-yellow-300 font-bold text-lg">{pendingLeaderName}</div>
-                    <div className="text-xs text-red-200">{leaderVoteError}</div>
+                    <div className="text-[20px] font-normal uppercase">Stem nog niet opgeslagen</div>
+                    <div className="text-[#ffc857] font-bold text-[20px]">{pendingLeaderName}</div>
+                    <div className="text-[15px] text-[#ff2d86]">{leaderVoteError}</div>
                     {pendingLeaderName && (
                       <button
                         type="button"
                         data-jef-action="vote-retry"
                         onClick={() => void submitTeamLeaderVote(pendingLeaderName)}
-                        className="w-full py-3 px-4 rounded-xl bg-amber-400 text-gray-950 font-extrabold text-base uppercase tracking-wide shadow-lg active:scale-95 transition-all"
+                        className="w-full py-3 px-4 rounded-2xl bg-gradient-to-b from-[#ffe08a] to-[#f2b84b] border-2 border-white text-[#070f29] font-extrabold text-[20px] uppercase tracking-wide shadow-lg active:scale-95 transition-all"
                       >
                         ↻ Opnieuw versturen
                       </button>
@@ -1601,7 +1646,7 @@ export default function PlayerPage() {
                         setLeaderVoteError(null);
                         setPendingLeaderName(null);
                       }}
-                      className="text-xs underline text-white/80 hover:text-white"
+                      className="text-[15px] underline text-[#a99f86] hover:text-[#fbf4dc]"
                     >
                       Andere teamleider kiezen
                     </button>
@@ -1614,21 +1659,18 @@ export default function PlayerPage() {
           {/* Confirmed Team Leader Vote View */}
           {(currentPhase === 'teamleader' || currentSession?.current_fase === '01/07') && votedTeamLeader && (
             <div className="w-full h-full flex flex-col items-center justify-center px-4 text-center">
-              <div className="bg-white/20 backdrop-blur-md px-6 py-6 rounded-2xl border-2 border-white/40 shadow-xl text-white max-w-xs w-full animate-fade-in flex flex-col items-center">
-                <div className="w-16 h-16 rounded-2xl bg-blue-600 border border-white/40 flex items-center justify-center shadow-lg mb-3">
-                  <svg className="w-9 h-9 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth={3}>
+              <div className="bg-[#16296a] px-6 py-6 rounded-3xl border-2 border-white shadow-[0_8px_18px_rgba(90,30,0,0.5)] text-[#fbf4dc] max-w-xs w-full animate-fade-in flex flex-col items-center">
+                <div className="w-16 h-16 rounded-full border-2 border-[#36e4e8] text-[#36e4e8] flex items-center justify-center mb-3">
+                  <svg className="w-9 h-9" fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth={3}>
                     <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
                   </svg>
                 </div>
-                <div className="text-sm uppercase tracking-wider opacity-80 font-bold">Je hebt gestemd op:</div>
-                <div className="text-3xl font-black tracking-wide mt-1 text-yellow-300 uppercase" style={{ fontFamily: 'Barlow Semi Condensed, sans-serif' }}>
+                <div className="text-[15px] uppercase tracking-wider opacity-80 font-bold">Je hebt gestemd op:</div>
+                <div className="text-[30px] font-normal tracking-wide mt-1 text-[#ffc857] uppercase" style={{ fontFamily: 'Barlow Semi Condensed, sans-serif' }}>
                   {votedTeamLeader}
                 </div>
-                <div className="text-base opacity-95 mt-4 font-bold border-t border-white/20 pt-3">
+                <div className="text-[20px] opacity-95 mt-4 font-bold border-t border-white/20 pt-3">
                   Teamleider Team {teamNumber}
-                </div>
-                <div className="text-xs opacity-75 mt-1 font-normal">
-                  Kijk op het grote scherm voor de uitslag!
                 </div>
               </div>
             </div>
@@ -1668,7 +1710,7 @@ export default function PlayerPage() {
                 if (availableMembers.length === 0) {
                   return (
                     <div className="flex flex-col items-center justify-center h-full text-white text-center px-4">
-                      <p className="text-lg font-bold">
+                      <p className="text-[20px] font-bold">
                         {isLeaderPhase ? 'Geen andere teamleden gevonden' : `Alle spelers in Team ${teamNumber} zijn al ingelogd!`}
                       </p>
                       {!isLeaderPhase && (
@@ -1678,7 +1720,7 @@ export default function PlayerPage() {
                             setTeamMembers([]);
                             advancePhase('team');
                           }}
-                          className="mt-4 text-white/80 hover:text-white text-xs underline font-medium active:opacity-75 transition-all"
+                          className="mt-4 text-[#0a1638]/80 hover:text-[#0a1638] text-[15px] underline font-medium active:opacity-75 transition-all"
                           style={{ fontFamily: 'Barlow Semi Condensed, sans-serif' }}
                         >
                           ← Kies een ander team
@@ -1689,10 +1731,10 @@ export default function PlayerPage() {
                 }
 
                 return (
-                  <div className="flex flex-col h-full w-full justify-between pb-2">
+                  <div className="flex flex-col w-full gap-3 pb-2">
                     <div
-                      className="grid grid-cols-2 gap-2 max-w-sm mx-auto w-full flex-1"
-                      style={{ gridTemplateRows: `repeat(${rowCount}, 1fr)` }}
+                      className="grid grid-cols-2 gap-3 max-w-sm mx-auto w-full"
+                      style={{ gridTemplateRows: `repeat(${rowCount}, minmax(0, 60px))` }}
                     >
                       {availableMembers.map((member, index) => {
                         return (
@@ -1701,10 +1743,10 @@ export default function PlayerPage() {
                             data-jef-name={!isLeaderPhase ? member : undefined}
                             data-jef-leader={isLeaderPhase ? member : undefined}
                             onClick={() => isLeaderPhase ? submitTeamLeaderVote(member) : handleNameSelection(member)}
-                            className="w-full h-full bg-gradient-to-r from-pink-300 to-purple-400 text-gray-800 rounded-lg text-center font-bold border-2 border-white shadow-md overflow-hidden animate-fade-in hover:from-pink-400 hover:to-purple-500 transition-all active:scale-95 flex items-center justify-center uppercase tracking-wide leading-tight"
+                            className="w-full h-full rounded-2xl border-2 border-white shadow-[0_8px_18px_rgba(90,30,0,0.5)] bg-[#16296a] text-[#fbf4dc] text-center font-semibold overflow-hidden animate-fade-in active:scale-95 active:bg-[#ff2d86] transition-all flex items-center justify-center uppercase tracking-wide leading-tight"
                             style={{
                               fontFamily: 'Barlow Semi Condensed, sans-serif',
-                              fontSize: `clamp(14px, calc(45vh / ${rowCount} * 0.4), 28px)`,
+                              fontSize: '20px',
                               animationDelay: `${index * 80}ms`,
                               animationFillMode: 'both',
                               padding: '4px'
@@ -1723,7 +1765,7 @@ export default function PlayerPage() {
                             setTeamMembers([]);
                             advancePhase('team');
                           }}
-                          className="text-white/80 hover:text-white text-xs underline font-medium active:opacity-75 transition-all"
+                          className="text-[#0a1638]/80 hover:text-[#0a1638] text-[15px] underline font-medium active:opacity-75 transition-all"
                           style={{ fontFamily: 'Barlow Semi Condensed, sans-serif' }}
                         >
                           ← Kies een ander team (nu in Team {teamNumber})
@@ -1745,8 +1787,8 @@ export default function PlayerPage() {
             <div
               className="p-8 rounded-2xl shadow-2xl max-w-md w-full relative animate-scale-in"
               style={{
-                background: 'linear-gradient(135deg, #cc6344 0%, #cc8f5d 25%, #6782bb 50%, #6262ab 75%, #6fb7b3 100%)',
-                border: '4px solid white',
+                background: PHONE_BG,
+                border: '2px solid rgba(255,255,255,0.6)',
                 minHeight: '320px'
               }}
             >
@@ -1760,11 +1802,12 @@ export default function PlayerPage() {
               </button>
 
               <div className="text-center text-white space-y-6 pt-16 px-2">
-                <h3 className="text-3xl" style={{ fontFamily: 'Barlow Semi Condensed, sans-serif', fontWeight: 300 }}>
+                <div className={ph.label}>Ingelogd</div>
+                <h3 className="text-[30px] font-normal text-[#fbf4dc]" style={{ fontFamily: PHONE_FONT }}>
                   Welkom {selectedPlayerName}!
                 </h3>
 
-                <div className="text-lg leading-relaxed" style={{ fontFamily: 'Barlow Semi Condensed, sans-serif' }}>
+                <div className="text-[20px] leading-relaxed" style={{ fontFamily: 'Barlow Semi Condensed, sans-serif' }}>
                   <p>Je bent nu ingelogd in team {teamNumber}.</p>
                   <p></p>
                   <p>Heel veel plezier vandaag met de show!</p>

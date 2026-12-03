@@ -3,7 +3,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import type { FaseCommonProps } from "@/types/fases";
 import { getEndgameCards } from "./endgameData";
-import { ShowLogo } from "@/show/branding";
+import { PHONE_BG, PhoneHeader, ph } from "@/components/phone/phoneTheme";
 import { buildUniversalPhotoAppUrl } from "@/lib/photoAppUrl";
 import { TEAM_BADGE_COLORS } from "@/components/endgame/localEndgameSync";
 import type { EndgameStage } from "@/lib/endgameSession";
@@ -146,14 +146,14 @@ const PlayerView: React.FC<FaseCommonProps> = ({
   });
 
   const renderCardBox = (card: (typeof cards)[number], showTeamPill: boolean) => (
-    <div className="w-full max-w-[275px] rounded-2xl border-2 border-amber-400/80 bg-[#0f1d4a] overflow-hidden shadow-[0_0_28px_rgba(245,158,11,0.35)]">
+    <div className="w-full max-w-[275px] rounded-2xl border-2 border-[#ffc857]/80 bg-[#0f1d4a] overflow-hidden shadow-[0_0_28px_rgba(255,200,87,0.35)]">
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img src={card.image} alt={card.name} className="w-full aspect-square object-cover" />
       {showTeamPill && snap.t > 0 && (
         <div className="p-3 bg-[#070f29]/95 border-t border-white/15">
-          <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-[#0f1d4a] border border-white/40 text-sm font-bold text-[#fbf4dc]">
+          <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-[#0f1d4a] border border-white/40 text-[15px] font-bold text-[#fbf4dc]">
             <span
-              className="w-5 h-5 rounded-full grid place-items-center font-black text-xs text-[#070f29]"
+              className="w-5 h-5 rounded-full grid place-items-center font-black text-[15px] text-[#070f29]"
               style={{ backgroundColor: TEAM_BADGE_COLORS[snap.t] || "#ffd76a" }}
             >
               {snap.t}
@@ -167,46 +167,33 @@ const PlayerView: React.FC<FaseCommonProps> = ({
 
   return (
     <div
-      className="min-h-screen w-full flex flex-col justify-between text-white select-none overflow-x-hidden"
+      className="h-[100dvh] w-full flex flex-col justify-between text-white select-none overflow-hidden"
       style={{
         fontFamily: '"Barlow Semi Condensed", sans-serif',
-        background: "linear-gradient(145deg, #070f29 0%, #141f52 50%, #1d0d36 100%)",
+        background: PHONE_BG,
       }}
     >
-      {/* Header Band */}
-      <div className="relative w-full min-h-[92px] py-2.5 shrink-0 overflow-hidden shadow-lg flex items-center justify-center">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img
-          src="/assets/band.webp"
-          alt="Ranking Header"
-          className="absolute inset-0 w-full h-full object-cover object-center"
-        />
-        <div className="absolute inset-0 bg-black/20" />
-        <div className="relative z-10 w-full">
-          <ShowLogo />
-        </div>
-      </div>
+      <PhoneHeader />
 
       {/* Main Content */}
-      <div className="flex-1 w-full max-w-sm mx-auto px-5 py-6 flex flex-col items-center justify-center text-center gap-4">
-        <div className="text-xs tracking-[0.24em] uppercase text-[#ffd76a] font-bold">
+      <div className="flex-1 w-full max-w-sm mx-auto px-5 pt-8 pb-5 flex flex-col items-center justify-start text-center gap-4">
+        <div className={ph.label}>
           De Finale · Laatste Kaarten
         </div>
 
         {snap.s === "finale" ? (
           <div className="w-full rounded-3xl border-2 border-[#ffd76a]/80 bg-[#0f1d4ae6] p-6 space-y-4 shadow-[0_12px_36px_rgba(0,0,0,0.55)]">
-            <div className="text-4xl">🏆</div>
-            <h2 className="text-3xl font-extrabold uppercase tracking-wide text-[#ffd76a] leading-tight">
+            <h2 className="text-[30px] font-normal uppercase tracking-wide text-[#ffc857] leading-tight">
               Bedankt voor het spelen!
             </h2>
-            <p className="text-base leading-snug text-[#fbf4dc]">
+            <p className="text-[20px] leading-snug text-[#fbf4dc]">
               Vond je de show leuk? Geef ons een mooie beoordeling met sterren — daar help je ons enorm mee!
             </p>
             <a
               href={REVIEW_URL}
               target="_blank"
               rel="noopener noreferrer"
-              className="flex items-center justify-center gap-2 w-full py-3.5 px-5 rounded-2xl bg-gradient-to-b from-[#ffe08a] via-[#ffd76a] to-[#f2b84b] border-2 border-white shadow-xl text-[#070f29] font-black text-lg tracking-wider uppercase active:scale-95 transition"
+              className="flex items-center justify-center gap-2 w-full py-3.5 px-5 rounded-2xl bg-gradient-to-b from-[#ffe08a] via-[#ffd76a] to-[#f2b84b] border-2 border-white shadow-xl text-[#070f29] font-black text-[20px] tracking-wider uppercase active:scale-95 transition"
             >
               <span>★★★★★</span>
               <span>Ik geef VEUL sterren!</span>
@@ -218,11 +205,11 @@ const PlayerView: React.FC<FaseCommonProps> = ({
                   href={photoAppHref}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="flex items-center justify-center gap-2 w-full py-3 px-5 rounded-2xl bg-[#0A1752] hover:bg-[#08134A] text-white font-bold border-2 border-white shadow-lg text-base active:scale-95 transition"
+                  className="flex items-center justify-center gap-2 w-full py-3 px-5 rounded-2xl bg-[#16296a] text-[#fbf4dc] font-bold uppercase tracking-wide border border-white/40 text-[20px] active:scale-95 transition"
                 >
-                  <span>📸 Photo App{teamNumber ? ` [ Team ${teamNumber} ]` : ""}</span>
+                  <span>Photo App{teamNumber ? ` [ Team ${teamNumber} ]` : ""}</span>
                 </a>
-                <p className="text-xs text-amber-200 font-semibold">
+                <p className="text-[15px] text-[#ffc857] font-semibold">
                   Deel je leukste foto&apos;s en filmpjes van vandaag!
                 </p>
               </div>
@@ -233,11 +220,11 @@ const PlayerView: React.FC<FaseCommonProps> = ({
         ) : myRevealed && myCard ? (
           renderCardBox(myCard, false)
         ) : (
-          <div className="w-full max-w-xs rounded-2xl border-2 border-white/20 bg-[#0f1d4acc] p-6 space-y-3 shadow-xl">
-            <div className="text-2xl font-bold leading-tight text-[#fbf4dc]">
-              {myCard ? "Jullie kaart ligt vast!" : "Kijk op het grote scherm!"}
+          <div className="w-full max-w-xs rounded-3xl border border-white/20 bg-[#0f1d4a]/90 p-6 space-y-3 shadow-[0_12px_36px_rgba(0,0,0,0.45)]">
+            <div className="text-[30px] font-normal leading-tight text-[#fbf4dc]">
+              {myCard ? "Jullie kaart ligt vast!" : "Even geduld…"}
             </div>
-            <p className="text-base text-white/80">
+            <p className="text-[20px] text-white/80">
               {myCard
                 ? "Wacht tot de quizmaster jullie Finale-kaart op het grote scherm onthult."
                 : "De quizmaster verdeelt en onthult nu de Finale-kaarten op het grote scherm."}
@@ -246,17 +233,12 @@ const PlayerView: React.FC<FaseCommonProps> = ({
         )}
 
         {snap.sc !== null && teamNumber > 0 && (
-          <div className="text-base text-white/90 font-semibold">
-            Team {teamNumber}: <span className="font-black text-xl text-[#ffd76a]">🪙 {snap.sc}</span>
+          <div className="text-[20px] text-[#0a1638] font-semibold">
+            Team {teamNumber}: <span className="font-black text-[20px] text-[#ffc857]">{snap.sc} munten</span>
           </div>
         )}
       </div>
 
-      {/* Footer */}
-      <div className="w-full py-2.5 px-4 text-center text-xs text-white/50 border-t border-white/10 shrink-0">
-        Ranking De Finale{teamNumber ? ` · Team ${teamNumber}` : ""}
-        {playerName ? ` (${playerName})` : ""}
-      </div>
     </div>
   );
 };

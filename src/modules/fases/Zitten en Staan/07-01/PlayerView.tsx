@@ -1,9 +1,8 @@
 "use client";
 import React, { useState, useEffect, useRef } from 'react';
-import Image from 'next/image';
 import type { FaseCommonProps } from '@/types/fases';
 import TrailerTitleCard from '@/components/common/TrailerTitleCard';
-import { ShowLogo } from '@/show/branding';
+import { PhoneShell, PhoneWait, ph } from '@/components/phone/phoneTheme';
 import { getMotionTitle } from '../../../../../rankingengine/packs';
 import { planMotionTitle, splitHeading } from '@/components/motion/plan';
 
@@ -147,42 +146,30 @@ const PlayerView: React.FC<FaseCommonProps> = ({ faseKey, sessionId, playerInfo,
     return <TrailerTitleCard title="Zitten & Staan" fase="07/01" />;
   }
 
-  // ── Full-screen colour after pressing (truthful sending / saved / failed states) ──
-  if (choice && voteStatus !== 'idle') {
-    const bg = choice === 'red'
-      ? 'linear-gradient(135deg, #e53e3e 0%, #c53030 50%, #9b2c2c 100%)'
-      : 'linear-gradient(135deg, #3182ce 0%, #2b6cb0 50%, #2c5282 100%)';
+  const LABEL = 'Ronde 1 · Zitten en Staan';
+  const RED = 'linear-gradient(160deg, #ff5a5a, #c42b3a)';
+  const BLUE = 'linear-gradient(160deg, #4a8dff, #2346b8)';
+  const choiceLabel = choice === 'red' ? 'Oneens' : 'Eens';
 
+  // ── After pressing: truthful sending / saved / failed states ──
+  if (choice && voteStatus !== 'idle') {
     return (
-      <div
-        className="fixed inset-0 z-[9999] flex flex-col items-center justify-center p-6"
-        style={{ background: bg, fontFamily: 'Barlow Semi Condensed, sans-serif' }}
-      >
-        <div className="text-center flex flex-col items-center max-w-xs w-full" style={{ animation: 'zsPopIn 0.4s cubic-bezier(0.34,1.56,0.64,1)' }}>
+      <PhoneShell label={LABEL}>
+        <div className={`w-full p-6 flex flex-col items-center gap-3 ${ph.card}`} style={{ animation: 'zsPopIn 0.4s cubic-bezier(0.34,1.56,0.64,1)' }}>
+          <div
+            className="w-24 h-24 rounded-full border-4 border-white grid place-items-center text-white text-[20px] font-extrabold uppercase"
+            style={{ background: choice === 'red' ? RED : BLUE }}
+          >
+            {voteStatus === 'sending' ? <div className="w-10 h-10 rounded-full border-4 border-white/30 border-t-white animate-spin" /> : choiceLabel}
+          </div>
           {voteStatus === 'sending' ? (
-            <>
-              <div className="w-16 h-16 rounded-full border-4 border-white/30 border-t-white animate-spin mb-4" />
-              <div className="text-white text-2xl font-bold uppercase tracking-wider mb-1">
-                {choice === 'red' ? 'Oneens versturen…' : 'Eens versturen…'}
-              </div>
-              <div className="text-white/80 text-sm">Even geduld…</div>
-            </>
+            <div className="text-[30px] font-normal text-[#fbf4dc]">{choiceLabel} versturen…</div>
           ) : voteStatus === 'failed' ? (
             <>
-              <div className="text-white text-5xl font-bold mb-2">⚠️</div>
-              <div className="text-white text-2xl font-bold uppercase tracking-wider mb-1">
-                Nog niet opgeslagen
-              </div>
-              <div className="text-white/90 text-sm mb-4">
-                {voteError || 'Verbinding mislukt.'} Jouw keuze: <strong>{choice === 'red' ? 'Oneens' : 'Eens'}</strong>
-              </div>
-              <button
-                type="button"
-                data-jef-action="vote-retry"
-                onClick={() => void handleVote(choice)}
-                className="w-full py-3.5 px-5 rounded-2xl bg-white text-gray-900 font-extrabold text-lg uppercase tracking-wide shadow-xl active:scale-95 transition-all"
-              >
-                ↻ Opnieuw versturen
+              <div className="text-[30px] font-normal text-[#fbf4dc]">Nog niet opgeslagen</div>
+              <p className={ph.text}>{voteError || 'Verbinding mislukt.'}</p>
+              <button type="button" data-jef-action="vote-retry" onClick={() => void handleVote(choice)} className={ph.gold}>
+                Opnieuw versturen
               </button>
               <button
                 type="button"
@@ -191,123 +178,50 @@ const PlayerView: React.FC<FaseCommonProps> = ({ faseKey, sessionId, playerInfo,
                   setVoteError(null);
                   setChoice(null);
                 }}
-                className="mt-3 text-white/85 underline text-sm"
+                className={ph.link}
               >
                 Andere keuze maken
               </button>
             </>
           ) : (
             <>
-              <div className="text-white text-6xl font-bold mb-2" style={{ textShadow: '0 4px 20px rgba(0,0,0,0.3)' }}>
-                {choice === 'red' ? '🔴' : '🔵'}
-              </div>
-              <div className="text-white text-2xl font-bold uppercase tracking-wider mb-1">
-                {choice === 'red' ? 'Je bent Oneens' : 'Je bent Eens'}
-              </div>
-              <div className="text-white/80 text-sm">Stem geregistreerd!</div>
+              <div className="text-[30px] font-normal text-[#fbf4dc]">Je bent {choiceLabel}</div>
+              <p className={ph.text}>Stem binnen</p>
             </>
           )}
         </div>
-      </div>
+      </PhoneShell>
     );
   }
 
-  // ── Normal view: gradient background + heading + red/blue buttons (no video) ──
+  // ── Normal view: stelling + Oneens / Eens, revealed after the Display title ──
   return (
-    <div
-      className="min-h-screen relative overflow-hidden flex flex-col"
-      style={{
-        fontFamily: 'Barlow Semi Condensed, sans-serif',
-        background: 'linear-gradient(135deg, #e66f55 0%, #e4a86f 25%, #6d8fd0 50%, #6f6fbe 75%, #7fd2cc 100%)',
-      }}
-    >
-      {/* Logo band */}
-      <div
-        className="relative bg-cover bg-center bg-no-repeat shrink-0 py-3 flex items-center justify-center"
-        style={{
-          backgroundImage: 'url(/assets/band.webp)',
-          backgroundSize: 'cover',
-          backgroundPosition: 'center',
-          minHeight: '105px',
-        }}
-      >
-        <ShowLogo />
-      </div>
-
-      {/* Heading - strictly two lines, revealed only after display video is finished */}
-      <div
-        className="text-center px-6 pt-6 pb-2 transition-opacity duration-700 min-h-[90px] flex items-center justify-center"
-        style={{ opacity: isReady ? 1 : 0 }}
-      >
-        <h1
-          className="text-white text-2xl min-[380px]:text-3xl font-light leading-snug"
-          style={{ fontFamily: 'Barlow Semi Condensed, sans-serif', textShadow: '0 2px 12px rgba(0,0,0,0.6)' }}
-        >
-          {lines.map((line, idx) => (
-            <span key={idx} className="block w-full">
-              {line.trim()}
-            </span>
+    <PhoneShell label={LABEL}>
+      <h1 className={`${ph.question} transition-opacity duration-700 min-h-[72px] flex flex-col justify-center`} style={{ opacity: isReady ? 1 : 0 }}>
+        {lines.map((line, idx) => (
+          <span key={idx} className="block w-full">
+            {line.trim()}
+          </span>
+        ))}
+      </h1>
+      {isReady ? (
+        <div className="flex gap-4 w-full" style={{ animation: 'zsFadeUp 0.5s ease-out both' }}>
+          {(['red', 'blue'] as const).map((c) => (
+            <button
+              key={c}
+              onClick={() => handleVote(c)}
+              data-jef-vote={c}
+              className="flex-1 aspect-square rounded-3xl border-2 border-white/80 grid place-items-center shadow-xl active:scale-95 transition-transform"
+              style={{ background: c === 'red' ? RED : BLUE }}
+            >
+              <span className="text-white text-[30px] font-extrabold uppercase tracking-wide">{c === 'red' ? 'Oneens' : 'Eens'}</span>
+            </button>
           ))}
-        </h1>
-      </div>
-
-      {/* Red / Blue buttons - revealed only after display video is finished */}
-      <div className="flex-1 flex items-center justify-center px-6">
-        {isReady ? (
-          <div className="flex flex-col items-center gap-4 w-full max-w-md" style={{ animation: 'zsFadeUp 0.5s ease-out both' }}>
-            <div className="flex gap-6 w-full">
-              <div className="flex-1 flex flex-col items-center gap-3">
-                <button
-                  onClick={() => handleVote('red')}
-                  data-jef-vote="red"
-                  className="w-full aspect-square rounded-3xl flex items-center justify-center shadow-2xl active:scale-95 transition-transform"
-                  style={{
-                    background: 'linear-gradient(145deg, #e53e3e, #c53030)',
-                    border: '4px solid rgba(255,255,255,0.3)',
-                  }}
-                >
-                  <span className="text-white text-5xl font-extrabold" style={{ textShadow: '0 3px 12px rgba(0,0,0,0.4)' }}>
-                    🔴
-                  </span>
-                </button>
-                <div
-                  className="text-white font-bold text-2xl tracking-wide "
-                  style={{ textShadow: '0 2px 8px rgba(0,0,0,0.5)', fontFamily: 'Barlow Semi Condensed, sans-serif' }}
-                >
-                  Oneens
-                </div>
-              </div>
-
-              <div className="flex-1 flex flex-col items-center gap-3">
-                <button
-                  onClick={() => handleVote('blue')}
-                  data-jef-vote="blue"
-                  className="w-full aspect-square rounded-3xl flex items-center justify-center shadow-2xl active:scale-95 transition-transform"
-                  style={{
-                    background: 'linear-gradient(145deg, #3182ce, #2b6cb0)',
-                    border: '4px solid rgba(255,255,255,0.3)',
-                  }}
-                >
-                  <span className="text-white text-5xl font-extrabold" style={{ textShadow: '0 3px 12px rgba(0,0,0,0.4)' }}>
-                    🔵
-                  </span>
-                </button>
-                <div
-                  className="text-white font-bold text-2xl tracking-wide "
-                  style={{ textShadow: '0 2px 8px rgba(0,0,0,0.5)', fontFamily: 'Barlow Semi Condensed, sans-serif' }}
-                >
-                  Eens
-                </div>
-              </div>
-            </div>
-          </div>
-        ) : (
-          <div className="text-white/60 text-xl text-center" style={{ animation: 'zsPulse 1.5s ease-in-out infinite' }}>
-            Kijk naar het scherm…
-          </div>
-        )}
-      </div>
-    </div>
+        </div>
+      ) : (
+        <PhoneWait title="Even geduld…" />
+      )}
+    </PhoneShell>
   );
 };
 
