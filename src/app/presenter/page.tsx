@@ -6,7 +6,6 @@ import { useSyncActiveShow } from '../../../rankingengine/activeShow.ts';
 import React, { useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import Image from 'next/image';
 import RankingSessionForm from '@/components/game/RankingSessionForm';
-import RankingSessionList from '@/components/game/RankingSessionList';
 import { RankingSession } from '@/types';
 import { teamService, faseService, rankingService, motherfileService, MotherfileFases } from '@/lib/pocketbase';
 import { safeJsonStr, safeJsonParse } from '@/lib/jsonUtils';
@@ -149,32 +148,47 @@ export default function PresenterPage() {
   const [isSavingPlayers, setIsSavingPlayers] = useState(false);
   const [playerSaveStatus, setPlayerSaveStatus] = useState<string | null>(null);
 
-  // Auto-load latest session when view=game or fase is passed in URL
+  // Auto-load the active session on startup (skipping the legacy Ranking Sessions list)
+  const [initialLoading, setInitialLoading] = useState(true);
   useEffect(() => {
     if (typeof window === 'undefined') return;
+    if (selectedSession) {
+      setInitialLoading(false);
+      return;
+    }
     const params = new URLSearchParams(window.location.search);
     const requestedFase = params.get('fase');
     const autoGame = params.get('view') === 'game' || Boolean(requestedFase);
+    const targetSession = params.get('session') || 'latest';
 
-    if (autoGame && currentView === 'list') {
-      (async () => {
-        try {
-          const targetSession = params.get('session') || 'latest';
-          const res = await fetch(`/api/session-state?id=${encodeURIComponent(targetSession)}`);
-          if (res.ok) {
-            const data = await res.json();
-            if (data?.session) {
-              setSelectedSession(data.session);
-              setCurrentFase(requestedFase || data.session.current_fase || '01/01');
-              setCurrentView('game');
-            }
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await fetch(`/api/session-state?id=${encodeURIComponent(targetSession)}`, { cache: 'no-store' });
+        if (!cancelled && res.ok) {
+          const data = await res.json();
+          if (data?.session) {
+            setSelectedSession(data.session);
+            setCurrentFase(requestedFase || data.session.current_fase || '01/01');
+            setCurrentView(autoGame ? 'game' : 'manage');
+            return;
           }
-        } catch {
-          // ignore
         }
-      })();
-    }
-  }, [currentView]);
+        if (!cancelled) {
+          setCurrentView('create');
+        }
+      } catch {
+        if (!cancelled) {
+          setCurrentView('create');
+        }
+      } finally {
+        if (!cancelled) {
+          setInitialLoading(false);
+        }
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [selectedSession]);
 
   const handleResetGameData = async () => {
     if (!selectedSession) return;
@@ -2322,28 +2336,25 @@ export default function PresenterPage() {
       <div className="fixed z-[9999] text-[#a99f86]/60 text-[11px]" style={{ fontFamily: 'monospace', bottom: '10px', left: '22px' }}>{APP_VERSION} | fase: {currentFase} | PB: {pbStatus}</div>
       <div className="w-full">
         {currentView === 'list' && (
-          <div className="flex justify-end mb-8">
-            <button
-              onClick={() => setCurrentView('create')}
-              className="bg-[#0A1752] text-white px-6 py-3 rounded-lg hover:bg-[#0A1752]/90 transition-colors font-semibold"
-              style={{ fontFamily: 'Barlow Semi Condensed, sans-serif' }}
-            >
-              + Create New Session
-            </button>
+          <div className="min-h-screen flex items-center justify-center">
+            {initialLoading ? (
+              <div className="text-center text-gray-600 text-lg font-semibold">Sessie laden…</div>
+            ) : (
+              <button
+                onClick={() => setCurrentView('create')}
+                className="bg-[#0A1752] text-white px-6 py-3 rounded-lg hover:bg-[#0A1752]/90 transition-colors font-semibold"
+                style={{ fontFamily: 'Barlow Semi Condensed, sans-serif' }}
+              >
+                + Create New Session
+              </button>
+            )}
           </div>
-        )}
-
-        {currentView === 'list' && (
-          <RankingSessionList
-            onSessionSelect={handleSessionSelect}
-            refreshTrigger={refreshTrigger}
-          />
         )}
 
         {currentView === 'create' && (
           <RankingSessionForm
             onSessionCreated={handleSessionCreated}
-            onCancel={() => setCurrentView('list')}
+            onCancel={() => setCurrentView(selectedSession ? 'manage' : 'list')}
           />
         )}
 
