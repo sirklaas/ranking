@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Pink Milk · Game flow</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root {
+    --bg: #070c2b; --panel: #101a4a; --panel2: #16296a; --line: #2a3a86;
+    --pink: #ff2d86; --gold: #ffc857; --cyan: #36e4e8; --ink: #f4f1ff; --mute: #a9b1e0;
+  }
+  * { box-sizing: border-box; margin: 0; }
+  html, body { height: 100%; background: var(--bg); overflow: hidden; }
+  body { font-family: "Barlow Semi Condensed", "Avenir Next Condensed", "Helvetica Neue", Arial, sans-serif; color: var(--ink); }
+  #stage { position: absolute; top: 0; left: 0; width: 1920px; height: 1080px; transform-origin: top left;
+    background: radial-gradient(1200px 500px at 50% -10%, #1b2a7a55, transparent 70%), var(--bg); padding: 22px 40px 18px; }
+
+  /* title + intro */
+  .top { display: flex; align-items: center; justify-content: center; gap: 18px; height: 62px; }
+  .title { font-size: 13px; letter-spacing: .28em; text-transform: uppercase; color: var(--mute); position: absolute; left: 40px; top: 26px; }
+  .intro { display: flex; align-items: center; gap: 0; }
+  .node { background: var(--panel2); border: 2px solid #fff; border-radius: 14px; padding: 9px 20px; font-size: 18px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; box-shadow: 0 8px 20px #0008; }
+  .node small { display: block; font-size: 12px; font-weight: 500; letter-spacing: .04em; color: var(--gold); text-transform: none; }
+  .node.pink { background: linear-gradient(180deg, #ff2d86, #c81e6a); }
+  .arrow-h { width: 40px; height: 2px; background: var(--mute); position: relative; }
+  .arrow-h::after { content: ""; position: absolute; right: -1px; top: -5px; border-left: 9px solid var(--mute); border-top: 6px solid transparent; border-bottom: 6px solid transparent; }
+
+  /* split connector */
+  .split { position: relative; height: 34px; }
+  .split .bar { position: absolute; top: 14px; left: 16.66%; right: 16.66%; height: 2px; background: var(--mute); }
+  .split .stem { position: absolute; top: 0; left: 50%; width: 2px; height: 14px; background: var(--mute); }
+  .split .drop { position: absolute; top: 14px; width: 2px; height: 14px; background: var(--mute); }
+  .split .drop::after { content: ""; position: absolute; bottom: -7px; left: -5px; border-top: 9px solid var(--mute); border-left: 6px solid transparent; border-right: 6px solid transparent; }
+  .split .d1 { left: 16.66%; } .split .d2 { left: 50%; } .split .d3 { left: 83.33%; }
+
+  /* columns */
+  .games { display: grid; grid-template-columns: repeat(3, 1fr); gap: 26px; height: calc(1080px - 22px - 18px - 62px - 34px); }
+  .game { --c: var(--gold); display: flex; flex-direction: column; min-height: 0; }
+  .game.bingo { --c: var(--cyan); } .game.ranking { --c: var(--pink); }
+  .ghead { border: 2px solid var(--c); background: linear-gradient(180deg, #ffffff10, #ffffff04); border-radius: 16px; padding: 8px 16px; display: flex; align-items: baseline; justify-content: space-between; }
+  .ghead h2 { font-size: 30px; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; color: var(--c); }
+  .ghead span { font-size: 13px; color: var(--mute); }
+  .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 8px 0 2px; }
+  .cols div { text-align: center; font-size: 12px; font-weight: 700; letter-spacing: .22em; text-transform: uppercase; color: var(--mute); border-bottom: 1px solid var(--line); padding-bottom: 3px; }
+  .rows { flex: 1; display: flex; flex-direction: column; min-height: 0; }
+
+  .row { position: relative; flex: 1; padding-top: 6px; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; min-height: 0; margin-bottom: 11px; }
+  .row:last-child { margin-bottom: 0; }
+  .row:not(:last-child)::after { content: ""; position: absolute; left: 50%; bottom: -11px; width: 0; height: 0; transform: translateX(-50%);
+    border-top: 8px solid var(--c); border-left: 6px solid transparent; border-right: 6px solid transparent; }
+  .row:not(:last-child)::before { content: ""; position: absolute; left: calc(25% - 1px); bottom: -9px; width: 2px; height: 9px; background: var(--c); opacity: .7; box-shadow: calc(100% * 0 + 0px) 0 0 transparent; }
+  .cell { background: var(--panel); border: 1px solid var(--line); border-left: 4px solid var(--c); border-radius: 10px; padding: 5px 10px; display: flex; flex-direction: column; justify-content: center; min-height: 0; overflow: hidden; }
+  .cell.display { border-left: 1px solid var(--line); border-right: 4px solid var(--c); text-align: right; }
+  .cell b { font-size: 15px; font-weight: 700; line-height: 1.12; }
+  .cell i { font-style: normal; font-size: 12.5px; color: var(--mute); line-height: 1.2; }
+  .cell .tag { align-self: flex-start; font-size: 10.5px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: #0a1752; background: var(--gold); border-radius: 20px; padding: 0 7px; margin-bottom: 2px; }
+  .cell.display .tag { align-self: flex-end; }
+  .game.bingo .cell .tag { background: var(--cyan); } .game.ranking .cell .tag { background: var(--pink); color: #fff; }
+
+  /* shared "state" label bridging the two cells */
+  .row .lab { position: absolute; left: 50%; top: -3px; transform: translate(-50%, -50%); z-index: 2; background: var(--bg); color: var(--c);
+    border: 1px solid var(--c); border-radius: 20px; padding: 0 9px; font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; white-space: nowrap; line-height: 17px; }
+  .row.loop .cell { background: #1a2260; }
+  .row.loop .lab::after { content: " ↻"; }
+
+  .legend { position: absolute; right: 40px; top: 26px; font-size: 12px; color: var(--mute); display: flex; gap: 14px; }
+  .legend em { font-style: normal; color: var(--c1, var(--gold)); }
+</style>
+</head>
+<body>
+<div id="stage">
+  <div class="title">Pink Milk live shows · game flow</div>
+  <div class="legend"><span><em>↻</em> repeats per question / round</span></div>
+
+  <div class="top">
+    <div class="intro">
+      <div class="node pink">Intro<small>one universal QR · pinkmilk.eu/phone</small></div>
+    </div>
+  </div>
+  <div class="split"><div class="stem"></div><div class="bar"></div><div class="drop d1"></div><div class="drop d2"></div><div class="drop d3"></div></div>
+
+  <div class="games">
+
+    <!-- ============ PUB ============ -->
+    <section class="game pub">
+      <div class="ghead"><h2>Pub</h2><span>PubQuiz · pub.pinkmilk.eu · 11 rounds</span></div>
+      <div class="cols"><div>Phone</div><div>Display</div></div>
+      <div class="rows">
+        <div class="row"><span class="lab">Lobby</span>
+          <div class="cell"><span class="tag">Intro</span><b>Welcome + motion + photo</b></div>
+          <div class="cell display"><span class="tag">Intro</span><b>8-team name wall</b></div></div>
+        <div class="row"><span class="lab">Teamleader</span>
+          <div class="cell"><b>Vote for leader</b><i>after "look at screen" title</i></div>
+          <div class="cell display"><b>Title + tune → wall with votes</b></div></div>
+        <div class="row"><span class="lab">Team name</span>
+          <div class="cell"><b>Leader types team name</b></div>
+          <div class="cell display"><b>Wall or spotlight</b></div></div>
+        <div class="row"><span class="lab">Yell</span>
+          <div class="cell"><b>Get ready for the yell</b></div>
+          <div class="cell display"><b>Title + tune → 8-team wall</b></div></div>
+        <div class="row"><span class="lab">Selfie video</span>
+          <div class="cell"><b>1-tap "Open camera"</b></div>
+          <div class="cell display"><b>Wall + live uploads</b></div></div>
+        <div class="row loop"><span class="lab">Trailer</span>
+          <div class="cell"><span class="tag">Per round</span><b>Look at the screen</b></div>
+          <div class="cell display"><b>Logo video + line-reveal title</b></div></div>
+        <div class="row loop"><span class="lab">Ask / play</span>
+          <div class="cell"><b>Free text · lettered tiles · 2×2 tiles · tilt / jump</b><i>depends on the round</i></div>
+          <div class="cell display"><b>Question + timer, video or live course</b></div></div>
+        <div class="row loop"><span class="lab">Answer</span>
+          <div class="cell"><b>Right / not this time + team bar</b></div>
+          <div class="cell display"><b>Correct answer + winner pills</b></div></div>
+        <div class="row"><span class="lab">Standings</span>
+          <div class="cell"><b>Wait</b><i>no input</i></div>
+          <div class="cell display"><b>Animated leaderboard</b></div></div>
+        <div class="row"><span class="lab">End game</span>
+          <div class="cell"><b>End game on the big screen</b></div>
+          <div class="cell display"><b>8 character cards → reveal → final score</b></div></div>
+      </div>
+    </section>
+
+    <!-- ============ BINGO ============ -->
+    <section class="game bingo">
+      <div class="ghead"><h2>Bingo</h2><span>Crazy Bingo · bingo.pinkmilk.eu · 9 rounds</span></div>
+      <div class="cols"><div>Phone</div><div>Display</div></div>
+      <div class="rows">
+        <div class="row"><span class="lab">Join</span>
+          <div class="cell"><span class="tag">Intro</span><b>Name + bingo card</b><i>no team onboarding</i></div>
+          <div class="cell display"><span class="tag">Intro</span><b>Introductie · edition title</b></div></div>
+        <div class="row loop"><span class="lab">Trailer</span>
+          <div class="cell"><span class="tag">Per round</span><b>Bingo card + round strip</b></div>
+          <div class="cell display"><b>Round trailer video</b></div></div>
+        <div class="row loop"><span class="lab">Explanation</span>
+          <div class="cell"><b>Wait · card stays live</b></div>
+          <div class="cell display"><b>Round title banner + icon</b></div></div>
+        <div class="row loop"><span class="lab">Play</span>
+          <div class="cell"><b>Mark number · buzzer · waar / niet waar · tune &amp; trivia options · number guess</b></div>
+          <div class="cell display"><b>Number ball · song · question</b></div></div>
+        <div class="row loop"><span class="lab">Reveal</span>
+          <div class="cell"><b>Right / wrong</b></div>
+          <div class="cell display"><b>Answer + winner</b></div></div>
+        <div class="row loop"><span class="lab">Top 3</span>
+          <div class="cell"><b>Fastest 3 highlighted</b></div>
+          <div class="cell display"><b>Top 3 fastest list</b><i>waar-niet-waar, trivia</i></div></div>
+        <div class="row loop"><span class="lab">Pick</span>
+          <div class="cell"><b>Winner picks a number</b></div>
+          <div class="cell display"><b>Picked number drops</b></div></div>
+        <div class="row"><span class="lab">Photo</span>
+          <div class="cell"><b>Camera button on the card</b></div>
+          <div class="cell display"><b>Photo on screen</b></div></div>
+        <div class="row"><span class="lab">Bingo!</span>
+          <div class="cell"><b>Claim line / full card</b></div>
+          <div class="cell display"><b>Winners ranked per goal</b></div></div>
+      </div>
+    </section>
+
+    <!-- ============ RANKING ============ -->
+    <section class="game ranking">
+      <div class="ghead"><h2>Ranking</h2><span>RankingNW · ranking.pinkmilk.eu · 5 rounds</span></div>
+      <div class="cols"><div>Phone</div><div>Display</div></div>
+      <div class="rows">
+        <div class="row"><span class="lab">01/01 Welcome</span>
+          <div class="cell"><span class="tag">Intro</span><b>Wi-Fi off → pick team 1–4</b></div>
+          <div class="cell display"><span class="tag">Intro</span><b>Universal QR + teams</b></div></div>
+        <div class="row"><span class="lab">01/02 Sign-in</span>
+          <div class="cell"><b>"Hoe heet je?" → "Je bent ingelogd!"</b></div>
+          <div class="cell display"><b>Players joining · count</b></div></div>
+        <div class="row"><span class="lab">01/04–06 Team</span>
+          <div class="cell"><b>Team card · confer with teammates</b><i>name · yell · selfie (Photo App)</i></div>
+          <div class="cell display"><b>Team name · yell · selfie videos</b></div></div>
+        <div class="row"><span class="lab">01/07 Leader</span>
+          <div class="cell"><b>Vote for team leader</b></div>
+          <div class="cell display"><b>Leader votes</b></div></div>
+        <div class="row loop"><span class="lab">Trailer</span>
+          <div class="cell"><span class="tag">Per round</span><b>"Even geduld…"</b></div>
+          <div class="cell display"><b>Round trailer</b></div></div>
+        <div class="row"><span class="lab">07 Sit &amp; stand</span>
+          <div class="cell"><b>Pick sit or stand</b><i>stem binnen</i></div>
+          <div class="cell display"><b>Votes in · Zitten en Staan</b></div></div>
+        <div class="row loop"><span class="lab">10 Top 3 · vote</span>
+          <div class="cell"><b>Tap a name</b></div>
+          <div class="cell display"><b>Question + votes in</b></div></div>
+        <div class="row loop"><span class="lab">10 Top 3 · result</span>
+          <div class="cell"><b>"Even geduld…"</b></div>
+          <div class="cell display"><b>Top 3 reveal</b></div></div>
+        <div class="row"><span class="lab">13 Krakende</span>
+          <div class="cell"><b>Pick trait that fits you</b><i>goed → minder</i></div>
+          <div class="cell display"><b>Positive → negative → result</b></div></div>
+        <div class="row loop"><span class="lab">17 Top 10 · vote</span>
+          <div class="cell"><b>Tap a name</b></div>
+          <div class="cell display"><b>Question + votes in</b></div></div>
+        <div class="row loop"><span class="lab">17 Top 10 · result</span>
+          <div class="cell"><b>"Even geduld…"</b></div>
+          <div class="cell display"><b>Top 10 reveal</b></div></div>
+        <div class="row"><span class="lab">20 De Finale</span>
+          <div class="cell"><b>"Jullie kaart ligt vast!"</b></div>
+          <div class="cell display"><b>Endgame reveal</b></div></div>
+      </div>
+    </section>
+
+  </div>
+</div>
+
+<script>
+  // Fit the 1920×1080 canvas to any viewport — no scrolling.
+  const stage = document.getElementById('stage');
+  function fit() {
+    const s = Math.min(innerWidth / 1920, innerHeight / 1080);
+    stage.style.transform = `scale(${s})`;
+    stage.style.left = (innerWidth - 1920 * s) / 2 + 'px';
+    stage.style.top = (innerHeight - 1080 * s) / 2 + 'px';
+  }
+  addEventListener('resize', fit); fit();
+</script>
+</body>
+</html>
