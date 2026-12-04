@@ -75,12 +75,12 @@ export interface ShowTrait {
   line2?: string;
 }
 
-const PACK_LIST = [halloween, standard, christmas] as ShowPack[];
+const PACK_LIST = [standard, halloween, christmas] as ShowPack[];
 
 export const SHOW_PACKS: Record<string, ShowPack> = Object.fromEntries(PACK_LIST.map((p) => [p.id, p]));
 
 /** The show used when a session has not chosen one. */
-export const DEFAULT_SHOW_ID = 'halloween';
+export const DEFAULT_SHOW_ID = 'standard';
 
 export function listShowPacks(): ShowPack[] {
   return PACK_LIST;

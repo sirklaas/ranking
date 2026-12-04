@@ -11,7 +11,7 @@ const exists = async (url) => {
 };
 
 // Every show must follow the engine: same fases, same finale size, same trait counts.
-const reference = getShowPack('halloween');
+const reference = getShowPack('standard');
 const REQUIRED_FASES = Object.keys(reference.headings);
 
 test('every show folder in public/shows is registered in the engine', async () => {
@@ -59,7 +59,7 @@ test('Halloween maps old saved names to its own media', () => {
 
 test('session headings pick the show and fall back to its defaults', () => {
   assert.equal(showIdFromHeadings('{"_variant":"christmas"}'), 'christmas');
-  assert.equal(showIdFromHeadings('{}'), 'halloween');
+  assert.equal(showIdFromHeadings('{}'), 'standard');
   assert.equal(showIdFromHeadings('{}', 'kerst.pinkmilk.eu'), 'christmas');
   const std = faseService.parseHeadings('{"_variant":"standard"}');
   assert.equal(std['10/05'].image, 'verliefd.webp');

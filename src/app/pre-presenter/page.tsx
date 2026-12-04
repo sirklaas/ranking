@@ -120,7 +120,7 @@ function parseSessionPlayersToLines(rawPlayers: unknown): string[] {
 export default function PrePresenterPage() {
   const [sessions, setSessions] = useState<Array<Record<string, any>>>([]);
   const [session, setSession] = useState<Record<string, any> | null>(null);
-  const [activeVariantId, setActiveVariantId] = useState<ShowVariantId>('halloween');
+  const [activeVariantId, setActiveVariantId] = useState<ShowVariantId>(DEFAULT_SHOW_ID);
   const [loading, setLoading] = useState(true);
   const [saveStatus, setSaveStatus] = useState<string | null>(null);
 
