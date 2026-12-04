@@ -1,10 +1,10 @@
 # Handoff — RankingNW & TeamX **v10.0** (2026-12-04)
 
 ## Versioning Rule (Going Forward)
-- **Current version:** **`v10.0`** (`package.json`: `10.0.0`)
+- **Current version:** **`v10.0`** (`package.json`: `10.0`)
 - **Rule:** Increment `x` by `+1` on every release (`v10.0` → `v10.1` → `v10.2` → `v10.3` …).
 - **Files holding the version in RankingNW:**
-  - `package.json` (`"version": "10.0.0"` — also read by `scripts/local-media-server.mjs`)
+  - `package.json` (`"version": "10.0"` — also read by `scripts/local-media-server.mjs`)
   - `src/app/presenter/page.tsx` (`APP_VERSION = "v10.0"`)
   - `src/app/display/page.tsx` (`APP_VERSION = "v10.0"`)
   - `src/app/player/page.tsx` (`APP_VERSION = 'v10.0'`)
