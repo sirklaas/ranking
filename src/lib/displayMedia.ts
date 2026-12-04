@@ -99,6 +99,49 @@ export function probeDisplayMediaOrigin(): Promise<string> {
 }
 
 /**
+ * Triggers the local macOS URL handler (ranking-media://start) if installed,
+ * which kickstarts the eu.pinkmilk.ranking-media LaunchAgent.
+ */
+export function triggerLocalMediaHelperStart(): void {
+  if (typeof window === "undefined" || typeof document === "undefined") return;
+  try {
+    const link = document.createElement("a");
+    link.href = "ranking-media://start";
+    link.style.display = "none";
+    document.body.appendChild(link);
+    link.click();
+    window.setTimeout(() => link.remove(), 250);
+  } catch {
+    // Ignore if blocked by browser
+  }
+}
+
+/**
+ * Checks whether the MacBook local media helper is running on 127.0.0.1:4322.
+ * If not reachable, triggers ranking-media://start and polls briefly for it to come up.
+ */
+export async function ensureLocalMediaHelper(): Promise<
+  LocalHelperHealth & { autoStarted: boolean }
+> {
+  const initial = await checkLocalMediaHelper(true);
+  if (initial.reachable) {
+    return { ...initial, autoStarted: false };
+  }
+
+  triggerLocalMediaHelperStart();
+
+  for (let attempt = 0; attempt < 4; attempt += 1) {
+    await new Promise((r) => window.setTimeout(r, 600));
+    const retry = await checkLocalMediaHelper(true);
+    if (retry.reachable) {
+      return { ...retry, autoStarted: true };
+    }
+  }
+
+  return { ...(await checkLocalMediaHelper(true)), autoStarted: false };
+}
+
+/**
  * Resolves a Display or Presenter media URL through the MacBook local media helper when reachable.
  * Never call this on player phones — phones only load tiny assets from the web origin.
  */

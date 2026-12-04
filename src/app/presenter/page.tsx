@@ -22,7 +22,7 @@ import {
   extractCueVersion,
   syncStoredCueVersion,
 } from '@/lib/cueSync.mjs';
-import { resolveDisplayMedia, useDisplayMediaOrigin } from '@/lib/displayMedia';
+import { resolveDisplayMedia, useDisplayMediaOrigin, ensureLocalMediaHelper } from '@/lib/displayMedia';
 import { isJefRehearsal } from '@/show/rehearsal.mjs';
 import { getShowVariant, SHOW_VARIANTS, type ShowVariantId } from '@/show/variants';
 import { useHealth } from '@/components/presenter/useHealth';
@@ -762,6 +762,18 @@ export default function PresenterPage() {
       console.log('No selected session - returning');
       return;
     }
+
+    // Check MacBook local media helper (127.0.0.1:4322) and auto-start it if not running
+    void ensureLocalMediaHelper().then((health) => {
+      if (health.reachable) {
+        if (health.autoStarted) {
+          setSaveBanner('✓ MacBook Media Helper automatisch gestart (127.0.0.1:4322)');
+          window.setTimeout(() => setSaveBanner((prev) => (prev?.includes('Media Helper') ? null : prev)), 5000);
+        }
+      } else {
+        setSaveBanner('⚠️ MacBook Media Helper (127.0.0.1:4322) draait niet — start scripts/start-local-media.command');
+      }
+    });
 
     console.log('Setting game started and changing view to game');
     setGameStarted(true);
