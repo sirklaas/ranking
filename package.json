@@ -1,6 +1,6 @@
 {
   "name": "temp-ranking",
-  "version": "9.4.56",
+  "version": "10.0.0",
   "private": true,
   "scripts": {
     "dev": "next dev --turbopack",

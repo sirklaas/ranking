@@ -14,7 +14,7 @@ import { buildUniversalPhotoAppUrl } from '@/lib/photoAppUrl';
 import { isDiyJoinMode } from '@/lib/diyJoinCore.mjs';
 import { PHONE_BG, PHONE_FONT, PhoneHeader, applyPreviewBg, setPhoneIdentity, ph } from '@/components/phone/phoneTheme';
 
-const APP_VERSION = 'v9.4.56';
+const APP_VERSION = 'v10.0';
 
 function getPlayerStorageKey(baseKey: string): string {
   if (typeof window === 'undefined') return baseKey;
